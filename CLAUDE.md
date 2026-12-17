@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # AI Usage Tray — 引き継ぎ／開発メモ
 
 Claude Code / Codex / Antigravity の残り使用量を Windows のタスクトレイにまとめて常駐表示する Python アプリ。
@@ -7,6 +9,10 @@ Claude Code / Codex / Antigravity の残り使用量を Windows のタスクト�
 
 作業開始時の Git 確認、秘密情報の扱い、検証コマンド、PR/Issue 運用は `AGENTS.md` を参照してください。
 この `CLAUDE.md` は、調査済み仕様や実装上の注意を残す引き継ぎメモとして扱います。
+
+## Antigravity の取得方式
+
+Windows は agy usage --json の response を優先し、失敗時は従来の npm 方式を使います。旧方式の仕様メモは antigravity-usage 選択時に適用してください。MCP 委任は AGENTS.md に従います。
 
 ## 何をするアプリか
 - バックグラウンドスレッドで既定 5 分ごと（`config.json` の `refresh_seconds`）に 3 サービスの残量を取得。

@@ -85,7 +85,14 @@ def run_settings_gui(cfg):
 
     ttk.Checkbutton(prov_lf, text="Claude Code (公式 OAuth API)", variable=var_claude).pack(anchor=tk.W, pady=2)
     ttk.Checkbutton(prov_lf, text="Codex (ローカルセッションログ)", variable=var_codex).pack(anchor=tk.W, pady=2)
-    ttk.Checkbutton(prov_lf, text="Antigravity (antigravity-usage)", variable=var_antigravity).pack(anchor=tk.W, pady=2)
+    ttk.Checkbutton(prov_lf, text="Antigravity", variable=var_antigravity).pack(anchor=tk.W, pady=2)
+
+    source_row = ttk.Frame(prov_lf)
+    source_row.pack(anchor=tk.W, pady=2)
+    ttk.Label(source_row, text="取得方式 (Windows) ").pack(side=tk.LEFT)
+    source = tk.StringVar(value=cfg.get("antigravity_source", "auto"))
+    ttk.Combobox(source_row, state="readonly", textvariable=source, width=20,
+                 values=("auto", "agy", "antigravity-usage")).pack(side=tk.LEFT)
 
     # 2. 自動更新間隔
     interval_lf = ttk.LabelFrame(main_frame, text="更新間隔", padding="10")
@@ -189,6 +196,7 @@ def run_settings_gui(cfg):
         cfg["enabled"]["claude"] = var_claude.get()
         cfg["enabled"]["codex"] = var_codex.get()
         cfg["enabled"]["antigravity"] = var_antigravity.get()
+        cfg["antigravity_source"] = source.get()
         cfg["refresh_seconds"] = val
         cfg["icon_color_mode"] = color_label_to_mode.get(var_color_mode.get(), "classic")
         cfg["wsl"] = {
