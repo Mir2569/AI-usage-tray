@@ -24,6 +24,7 @@ DEFAULT_CONFIG = {
     # antigravity-usage が未検出のとき npx 経由で取得するか(既定は無効=opt-in)。
     # 有効にすると常駐アプリがバックグラウンドで npm からパッケージを取得・実行する。
     "antigravity_npx_fallback": False,
+    "antigravity_source": "auto",
     # npx フォールバック時に使う antigravity-usage の固定バージョン。
     # 空文字にすると無印(最新)になるが、サプライチェーンの観点から非推奨。
     "antigravity_usage_version": "0.2.9",
@@ -34,7 +35,7 @@ DEFAULT_CONFIG = {
         "enabled": {"claude": False, "codex": False, "antigravity": False},
     },
     # コマンドの明示パス(自動検出に失敗する場合のみ設定)
-    "paths": {"antigravity_usage": ""},
+    "paths": {"agy": "", "antigravity_usage": ""},
 }
 
 

@@ -33,7 +33,7 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 |---|---|---|
 | **Claude Code** | 公式 OAuth usage API（`api.anthropic.com/api/oauth/usage`） | 5時間枠・週枠の使用%とリセット時刻（公式値）|
 | **Codex** | `~/.codex/sessions` のセッションログを直接読む | 5時間枠・週枠の使用%とリセット時刻（公式値）|
-| **Antigravity** | `antigravity-usage`（npm）の `--json` 出力 | 各モデルの残り%とリセット時刻（公式値）|
+| **Antigravity** | agy usage --json または antigravity-usage | 各モデルの残り%とリセット時刻（公式値）|
 
 3ツールとも残り%が公式に取れます。
 
@@ -54,7 +54,7 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 
 - **Claude**: `~/.claude/.credentials.json` の OAuth アクセストークンを使って公式 API を叩きます。トークンは Claude Code を使うと自動更新されます。期限切れなら一度 Claude Code を起動すれば直ります。
 - **Codex**: 追加インストール不要。Codex で一度メッセージを送るとセッションログが作られ、そこから読みます。
-- **Antigravity**: `antigravity-usage`（npm）が必要。**既定では未導入時に何もしません**（`npm i -g antigravity-usage` での導入を推奨）。`config.json` で `antigravity_npx_fallback: true` にすると、未導入時に `npx -y antigravity-usage@<版>` で取得します（後述の注意あり）。Antigravity の **IDE が起動していれば**ローカル接続で取得できます。
+- **Antigravity** はサインイン済みの Antigravity CLI（agy）を推奨。従来の npm 版 antigravity-usage も利用できます。
 
 > ### 💡 WSL でも使えます
 > WSL（Windows Subsystem for Linux）上で Claude Code / Codex / Antigravity を使っている場合は、provider ごとに **WSL 側の認証情報・セッションログ・CLI を参照して計測**できます。Windows 側と WSL 側を provider 単位で混在させることも可能です。
@@ -111,7 +111,8 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 - `codex_max_days`: Codex セッションログをさかのぼって探す日数。既定10日。
 - `enabled`: 表示するツールだけ true。
 - `icon_color_mode`: アイコンの配色モード。`"classic"`（緑→黄→赤・既定）/ `"colorblind"`（青→黄→赤）。緑と赤が見分けづらい場合は `"colorblind"` を選びます。「設定...」→「アイコン表示」からも変更できます。
-- Antigravity のモデルはファミリ単位の**共通枠**に自動でまとめて表示されます。`Gemini (共通枠)` を上段、`Claude / GPT-OSS (共通枠)` を下段に固定し、オートコンプリート専用モデルは常に除外します（表示行には現れないため、旧 `antigravity_show_autocomplete` 設定は撤去しました）。
+- 設定画面の取得方式（antigravity_source）は auto / agy / antigravity-usage から選択します。Windows の auto は agy usage --json を優先し、失敗時に従来方式を使います。paths.agy で実行ファイルを指定できます。paths.antigravity_usage のみ指定した場合の auto と WSL 有効時は従来方式です。実際の取得方式は --probe の used 欄で確認できます。
+- agy は Gemini と Claude / GPT それぞれの5時間枠・週間枠を表示します。リセット時刻が空でも残量を表示します。従来方式ではファミリごとに共通枠を表示します。
 - `antigravity_npx_fallback`: `antigravity-usage` が未検出のとき `npx` 経由で取得するか（**既定 false = opt-in**）。⚠ 有効にすると、常駐アプリがバックグラウンドで（既定5分ごとや初回・キャッシュ切れ時に）**npm からパッケージを取得・実行**します。気になる場合は無効のまま `npm i -g antigravity-usage` で導入するか、`paths.antigravity_usage` で実行ファイルを明示してください。
 - `antigravity_usage_version`: 上記 npx フォールバック時に使う固定バージョン（既定 `"0.2.9"`）。空文字にすると無印（最新）になりますが、サプライチェーンの観点から**非推奨**です。
 - `wsl.distro`: WSL のディストリビューション名。空文字なら Windows 側 `wsl.exe` の既定ディストリビューションを使います。設定ダイアログでは検出済み distro を候補から選べますが、空欄や候補外の手入力も可能です。既定は `wsl -l -v` で `*` が付いている distro です（例: `"Ubuntu-24.04"`）。解決できる場合、メニューや診断の `WSL:` 表示には実際の distro 名が出ます。
@@ -164,7 +165,7 @@ Claude の WSL 側トークンは、通常は WSL 側 `~/.claude/.credentials.js
 
 ## ⚠ npm install が通らないとき（Antigravity 用）
 
-**既定ではグローバルインストールが必要です。** `config.json` で `antigravity_npx_fallback: true` にすると、未検出時に `npx -y antigravity-usage@<版>` へフォールバックします（初回だけ少し遅く、npm からの取得・実行が走る点に注意）。
+従来方式の場合、**既定ではグローバルインストールが必要です。** `config.json` で `antigravity_npx_fallback: true` にすると、未検出時に `npx -y antigravity-usage@<版>` へフォールバックします（初回だけ少し遅く、npm からの取得・実行が走る点に注意）。
 
 それでも入れたい／npm 自体が反応しない場合:
 
