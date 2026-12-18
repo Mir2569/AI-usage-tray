@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Provider: Antigravity  (agy usage / antigravity-usage)。"""
+"""Provider: Antigravity  (antigravity-usage --json)。"""
 
 import re
 import json
@@ -137,73 +137,7 @@ def build_antigravity_cmd(cfg):
     return [npx, "-y", pkg, "--json"], None
 
 
-def parse_agy(text):
-    """agy の usage はトークン統計。残量は response のタブ区切り行にある。"""
-    data = json.loads(text)
-    if not isinstance(data, dict) or data.get("status") != "SUCCESS":
-        raise ValueError("agy status")
-    response = data.get("response")
-    if not isinstance(response, str):
-        raise ValueError("agy response")
-    pools = {"Gemini Models": "Gemini", "Claude and GPT models": "Claude / GPT"}
-    periods = {"Five Hour Limit Remaining": "5時間", "Weekly Limit Remaining": "週間"}
-    found = {}
-    for row in response.splitlines():
-        fields = [s.strip() for s in row.split("\t")]
-        if len(fields) not in (3, 4):
-            continue
-        group, period, value = fields[:3]
-        if group not in pools or period not in periods:
-            continue
-        if not re.fullmatch(r"\d{1,3}(?:\.\d+)?%", value):
-            continue
-        pct = float(value[:-1])
-        if pct > 100:
-            continue
-        reset = parse_dt(fields[3]) if len(fields) == 4 and fields[3] else None
-        found[group, period] = make_window(
-            f"{pools[group]} {periods[period]}", remaining_pct=pct, reset_at=reset)
-    if not found:
-        raise ValueError("agy quota")
-    return [found[g, p] for g in pools for p in periods if (g, p) in found]
-
-
 def provider_antigravity(cfg):
-    mode = cfg.get("antigravity_source", "auto")
-    paths = cfg.get("paths", {})
-    legacy = (_provider_uses_wsl(cfg, "antigravity") or mode == "antigravity-usage"
-              or (mode == "auto" and paths.get("antigravity_usage") and not paths.get("agy")))
-    failure = ""
-    if not legacy:
-        exe = resolve_cmd("agy", paths.get("agy", ""))
-        failure = "agy が見つかりません"
-        if exe:
-            try:
-                rc, out, _ = run_cmd([exe, "usage", "--json"], timeout=60)
-            except OSError:
-                rc, out = 1, ""
-            failure = "agy の認証・取得に失敗しました"
-            if rc == 0:
-                try:
-                    windows = parse_agy(out)
-                except ValueError:
-                    failure = "agy の残量を解析できません"
-                else:
-                    return {"name": "Antigravity", "ok": True, "windows": windows,
-                            "note": "agy", "error": None, "source": "agy"}
-        if mode == "agy":
-            return {"name": "Antigravity", "ok": False, "windows": [],
-                    "note": "", "error": failure, "source": "agy"}
-    result = _legacy(cfg)
-    result["source"] = "antigravity-usage"
-    if failure:
-        result["note"] = f"{failure} → antigravity-usage"
-        if not result["ok"]:
-            result["error"] = f"{failure} / {result['error']}"
-    return result
-
-
-def _legacy(cfg):
     res = {"name": "Antigravity", "ok": False, "error": None, "windows": [], "note": ""}
     use_wsl = _provider_uses_wsl(cfg, "antigravity")
     if use_wsl:

@@ -6,11 +6,29 @@ Claude Code / Codex / Antigravity の残り使用量を、Windows のタスク�
 
 ---
 
-## 使い方（exe 版・推奨）
+## Windows 10 / 11 x64 への導入
 
-`build_exe.bat` でビルドした `dist\AIUsageTray\AIUsageTray.exe` を**ダブルクリック**するだけ。コンソール（ターミナル）は出ず、トレイにアイコンが常駐します。情報取得時も裏で CLI を呼びますが、黒いコンソール窓は出ません。
+### インストーラー版（推奨）
 
-> 配布・移動するときは **`dist\AIUsageTray\` フォルダごと**扱ってください（exe 単体では動かない onedir 構成です）。`config.json` は exe と同じフォルダに置きます（無くても既定値で動作）。
+1. 旧版が起動している場合はトレイの「終了」を選びます。`AIUsageTray-Setup.exe` を実行し、日本語か英語を選んで MIT ライセンスを確認します。
+2. インストール先を選びます。既定は `%LOCALAPPDATA%\Programs\AI Usage Tray` です。管理者権限や Python は不要です。
+3. スタートメニュー、デスクトップ、ログイン時の自動起動を選び、内容を確認してインストールします。新規導入時はスタートメニューと完了後の起動がオンです。
+
+**更新**　常駐を終了して、新しいセットアップを同じ場所に実行します。
+
+**削除**　Windows の「設定」→「アプリ」で AI Usage Tray をアンインストールします。共有設定を残す場合は、削除の確認で「いいえ」（既定）を選びます。
+
+### ポータブル版
+
+`AIUsageTray-vX.Y.Z-windows-x64.zip` をすべて展開し、`AIUsageTray` 内の `AIUsageTray.exe` を開きます。`_internal` と `app.ico` も必要です。更新時は常駐を終了してフォルダーごと入れ替えます。移動・削除前は「設定...」で自動起動をオフにしてください。
+
+### 設定の引き継ぎ
+
+両 EXE 版は `%APPDATA%\AIUsageTray\config.json` を共有し、同時に常駐できるのは1つです。自動起動の変更は「設定...」→「Windowsログイン時に自動起動」→「保存」で反映されます。
+
+- 旧版の `shell:startup` にある `AIUsageTray.lnk` が引数なしで旧 `AIUsageTray.exe` を指している場合、セットアップが旧設定を引き継ぎ、リンクを共有設定フォルダーに退避します。別名のショートカットは手動で解除してください。
+- 共有設定がない場合は起動する EXE の隣の `config.json` も初回に取り込めます。旧版を別フォルダーから移行する場合は、起動前に旧設定を共有先へコピーしてください。既存の共有設定を優先します。
+- Antigravity は `antigravity-usage --json` から Gemini と Claude / GPT-OSS の共通枠を取得します。旧設定の `antigravity_source` と `paths.agy` は無視されます。
 
 **初回起動時**（`config.json` が無いとき）は、トレイ常駐の前に設定ダイアログが自動で開きます。使うプロバイダ・更新間隔・WSL データソース・配色モードを選んで「保存」すると、その内容で `config.json` が作成されて常駐が始まります。「キャンセル」で閉じると既定設定のまま常駐し、次回起動でまた表示されます（詳細は後述の「[設定（任意）](#設定任意)」を参照）。
 
@@ -33,7 +51,7 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 |---|---|---|
 | **Claude Code** | 公式 OAuth usage API（`api.anthropic.com/api/oauth/usage`） | 5時間枠・週枠の使用%とリセット時刻（公式値）|
 | **Codex** | `~/.codex/sessions` のセッションログを直接読む | 5時間枠・週枠の使用%とリセット時刻（公式値）|
-| **Antigravity** | agy usage --json または antigravity-usage | 各モデルの残り%とリセット時刻（公式値）|
+| **Antigravity** | `antigravity-usage`（npm）の `--json` 出力 | 各モデルの残り%とリセット時刻（公式値）|
 
 3ツールとも残り%が公式に取れます。
 
@@ -54,7 +72,7 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 
 - **Claude**: `~/.claude/.credentials.json` の OAuth アクセストークンを使って公式 API を叩きます。トークンは Claude Code を使うと自動更新されます。期限切れなら一度 Claude Code を起動すれば直ります。
 - **Codex**: 追加インストール不要。Codex で一度メッセージを送るとセッションログが作られ、そこから読みます。
-- **Antigravity** はサインイン済みの Antigravity CLI（agy）を推奨。従来の npm 版 antigravity-usage も利用できます。
+- **Antigravity**: `antigravity-usage`（npm）が必要。**既定では未導入時に何もしません**（`npm i -g antigravity-usage` での導入を推奨）。`config.json` で `antigravity_npx_fallback: true` にすると、未導入時に `npx -y antigravity-usage@<版>` で取得します（後述の注意あり）。Antigravity の **IDE が起動していれば**ローカル接続で取得できます。
 
 > ### 💡 WSL でも使えます
 > WSL（Windows Subsystem for Linux）上で Claude Code / Codex / Antigravity を使っている場合は、provider ごとに **WSL 側の認証情報・セッションログ・CLI を参照して計測**できます。Windows 側と WSL 側を provider 単位で混在させることも可能です。
@@ -72,38 +90,17 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 
 ---
 
-## EXE 化（ターミナルを出さない単体アプリにする）
+## 配布物のビルド
 
-**`build_exe.bat` をダブルクリック**するだけ。`dist\AIUsageTray\AIUsageTray.exe` が生成されます。
+Python 3.12 x64 と Inno Setup 6（日本語言語ファイルを含む）を用意し、`ISCC.exe` を PATH に追加します。
 
-仕組み: スクリプトは **Python 3.12 の専用 venv（`.venv312`）** を作ってビルドします。
-
-> ⚠ **Python 3.14 ではビルドした exe が起動しません**（「このアプリはお使いの PC では実行できません」）。3.14 は PyInstaller と非互換です。`build_exe.bat` は `py -3.12` を優先して使うので、3.12 を入れておいてください:
-> ```bat
-> winget install -e --id Python.Python.3.12
-> ```
-
-メモ:
-- 成果物は **onedir 構成**（`dist\AIUsageTray\` フォルダ）。フォルダごと配布・移動してください。
-- `config.json` は exe と同じ階層に置きます（`build_exe.bat` が自動でコピーします）。
-- exe はコンソールを出さないので `--once` / `--probe` の文字は見えません。診断は `python ai_usage_tray.py --probe`（生出力も要るなら `--probe-raw`）を使ってください。
-
----
-
-## 自動起動（PC起動時に常駐）
-
-エクスプローラーのアドレス欄に `shell:startup` と入力して Enter（スタートアップフォルダが開きます）。そこへショートカットを置きます。
-
-- **exe 版（おすすめ）**: `dist\AIUsageTray\AIUsageTray.exe` を右クリック →「ショートカットの作成」→ スタートアップフォルダへ移動。
-- **Python 版**: `start_hidden.vbs` のショートカットをスタートアップフォルダへ。`pythonw` でコンソールを出さずに常駐します。
-
-次回ログオンから自動でトレイに表示されます。
-
----
+- `.\build_exe.bat` で専用環境 `.venv312` を準備し、`dist` にセットアップ、ポータブル ZIP、`SHA256SUMS.txt` を生成します。個人用設定は含みません。
+- `.\build_exe.bat --portable-only` は Inno Setup 不要で、ZIP とそのチェックサムのみを生成します。
+- `.\.venv312\Scripts\python.exe -m unittest discover -s tests` でテストできます。診断にはソース版の `--probe` を使用してください。
 
 ## 設定（任意）
 
-`config.example.json` を **`config.json`** という名前でコピーして編集すると挙動を変えられます（exe 版は exe と同じフォルダの config.json を読みます）。
+Python 版はリポジトリ直下の `config.json` を使用します。`config.example.json` をコピーして編集できます。Python 版の自動起動には `start_hidden.vbs` のショートカットを `shell:startup` に置きます。
 
 > **初回起動時**は `config.json` が無いと、トレイ常駐の前に設定ダイアログが自動で開きます。プロバイダの有効化・更新間隔・WSL データソース・配色モードを選んで「保存」すると、その内容で `config.json` が作成されて常駐が始まります。「キャンセル」や × で閉じると既定設定のまま常駐し、次回起動でまた設定ダイアログが開きます。`--once` / `--probe` / `--settings` などの実行では自動表示しません。
 
@@ -111,8 +108,7 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 - `codex_max_days`: Codex セッションログをさかのぼって探す日数。既定10日。
 - `enabled`: 表示するツールだけ true。
 - `icon_color_mode`: アイコンの配色モード。`"classic"`（緑→黄→赤・既定）/ `"colorblind"`（青→黄→赤）。緑と赤が見分けづらい場合は `"colorblind"` を選びます。「設定...」→「アイコン表示」からも変更できます。
-- 設定画面の取得方式（antigravity_source）は auto / agy / antigravity-usage から選択します。Windows の auto は agy usage --json を優先し、失敗時に従来方式を使います。paths.agy で実行ファイルを指定できます。paths.antigravity_usage のみ指定した場合の auto と WSL 有効時は従来方式です。実際の取得方式は --probe の used 欄で確認できます。
-- agy は Gemini と Claude / GPT それぞれの5時間枠・週間枠を表示します。リセット時刻が空でも残量を表示します。従来方式ではファミリごとに共通枠を表示します。
+- Antigravity のモデルはファミリ単位の**共通枠**に自動でまとめて表示されます。`Gemini (共通枠)` を上段、`Claude / GPT-OSS (共通枠)` を下段に固定し、オートコンプリート専用モデルは常に除外します（表示行には現れないため、旧 `antigravity_show_autocomplete` 設定は撤去しました）。
 - `antigravity_npx_fallback`: `antigravity-usage` が未検出のとき `npx` 経由で取得するか（**既定 false = opt-in**）。⚠ 有効にすると、常駐アプリがバックグラウンドで（既定5分ごとや初回・キャッシュ切れ時に）**npm からパッケージを取得・実行**します。気になる場合は無効のまま `npm i -g antigravity-usage` で導入するか、`paths.antigravity_usage` で実行ファイルを明示してください。
 - `antigravity_usage_version`: 上記 npx フォールバック時に使う固定バージョン（既定 `"0.2.9"`）。空文字にすると無印（最新）になりますが、サプライチェーンの観点から**非推奨**です。
 - `wsl.distro`: WSL のディストリビューション名。空文字なら Windows 側 `wsl.exe` の既定ディストリビューションを使います。設定ダイアログでは検出済み distro を候補から選べますが、空欄や候補外の手入力も可能です。既定は `wsl -l -v` で `*` が付いている distro です（例: `"Ubuntu-24.04"`）。解決できる場合、メニューや診断の `WSL:` 表示には実際の distro 名が出ます。
@@ -165,7 +161,7 @@ Claude の WSL 側トークンは、通常は WSL 側 `~/.claude/.credentials.js
 
 ## ⚠ npm install が通らないとき（Antigravity 用）
 
-従来方式の場合、**既定ではグローバルインストールが必要です。** `config.json` で `antigravity_npx_fallback: true` にすると、未検出時に `npx -y antigravity-usage@<版>` へフォールバックします（初回だけ少し遅く、npm からの取得・実行が走る点に注意）。
+**既定ではグローバルインストールが必要です。** `config.json` で `antigravity_npx_fallback: true` にすると、未検出時に `npx -y antigravity-usage@<版>` へフォールバックします（初回だけ少し遅く、npm からの取得・実行が走る点に注意）。
 
 それでも入れたい／npm 自体が反応しない場合:
 
@@ -212,7 +208,7 @@ python ai_usage_tray.py --probe
 - `run.bat` … 通常起動（コンソールあり）
 - `start_hidden.vbs` … pythonw でコンソールなし常駐（自動起動向け）
 - `setup.bat` … 依存導入＋動作確認
-- `build_exe.bat` … PyInstaller で exe 化（Python 3.12 / onedir）
+- `build_exe.bat` / `scripts/` … PyInstaller と Inno Setup で配布物を生成
 - `app.ico` … exe 埋め込み用アイコン
 - `CLAUDE.md` … 開発・引き継ぎメモ（設計と確定仕様）
 

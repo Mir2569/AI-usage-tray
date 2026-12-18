@@ -7,7 +7,7 @@ description: AI Usage Tray で GitHub Releases にバイナリ配布を追加す
 
 ## 使う場面
 
-GitHub Releases へバイナリ配布（exe の zip）を追加するときに使います。
+GitHub Releases へバイナリ配布（セットアップと ZIP）を追加するときに使います。
 リリースノートは日本語で、既存リリース（v1.0.0 / v1.1.0 / v1.2.0）の形式に合わせます。
 
 ## 基本方針
@@ -28,34 +28,12 @@ git tag --sort=-v:refname
 git log v<直前>..main --oneline --merges
 ```
 
-## exe ビルド
+## ビルドと配布確認
 
-`build_exe.bat` と同じ手順を踏みます。`.bat` は末尾に `pause` があり非対話実行ではハングするため、エージェントが回す場合は手順を直接実行します。
-
-```powershell
-py -3.12 -m venv .venv312
-.\.venv312\Scripts\python.exe -m pip install -r requirements-build.txt
-.\.venv312\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv312\Scripts\python.exe -m PyInstaller --onedir --noconsole --clean --noconfirm `
-  --name AIUsageTray --icon app.ico --hidden-import pystray._win32 `
-  --collect-submodules ai_usage_tray ai_usage_tray.py
-Copy-Item -Force app.ico dist\AIUsageTray\app.ico   # 設定ウィンドウのアイコン用
-```
-
-- `dist\AIUsageTray\` が成果物（onedir）。`AIUsageTray.exe` を起動して常駐することを確認してから配布する。
-- **個人の `config.json` は同梱しない**。`build_exe.bat` はローカル用に config.json をコピーするが、リリース zip には含めない。`app.ico` は exe 同階層へ同梱する。
-- `*.spec`・`build/`・`dist/`・`.venv312/`・`AIUsageTray-*.zip` は追跡しない（gitignore 済み）。
-
-## zip 化と公開
-
-成果物を `AIUsageTray-vX.Y.Z-windows-x64.zip` にまとめ、`gh release create` で添付します。
-
-```powershell
-Compress-Archive -Path "dist\AIUsageTray\*" -DestinationPath "AIUsageTray-vX.Y.Z-windows-x64.zip" -CompressionLevel Optimal
-# zip に config.json が混ざっていないか確認してから公開する
-gh release create vX.Y.Z --target main --title "vX.Y.Z — 要約" `
-  --notes-file scratch\release_notes.md "AIUsageTray-vX.Y.Z-windows-x64.zip"
-```
+1. `ai_usage_tray/__init__.py` の版とタグの一致を確認します。Python 3.12 x64 と Inno Setup 6 の日本語ファイルを用意し、`ISCC.exe` を PATH に追加します。
+2. `.\build_exe.bat` を実行し、`dist` の `AIUsageTray-Setup.exe`、`AIUsageTray-vX.Y.Z-windows-x64.zip`、`SHA256SUMS.txt` を照合します。`--portable-only` で作成した場合は ZIP とそのチェックサムだけを扱います。
+3. ZIP 内の EXE、`_internal`、`app.ico`、LICENSE を確認し、個人用 `config.json` がないことを検査します。起動、設定引き継ぎ、上書き、アンインストール、常駐の重複防止を検証します。
+4. 公開が依頼された場合に限り、確認した版の成果物を指定して `gh release create` を実行します。
 
 ## リリースノートの書式
 
@@ -72,9 +50,7 @@ gh release create vX.Y.Z --target main --title "vX.Y.Z — 要約" `
 
 ### インストール方法
 
-1. 下の `AIUsageTray-vX.Y.Z-windows-x64.zip` をダウンロード
-2. 任意のフォルダに展開
-3. `AIUsageTray.exe` をダブルクリックで起動
+`AIUsageTray-Setup.exe` でインストールしてください。ポータブル版は ZIP をすべて展開し、`AIUsageTray.exe` を実行します。
 
 ### 動作要件
 
@@ -93,4 +69,4 @@ gh release create vX.Y.Z --target main --title "vX.Y.Z — 要約" `
 gh release view vX.Y.Z --json tagName,name,isDraft,assets
 ```
 
-- 添付が `AIUsageTray-vX.Y.Z-windows-x64.zip` であること、`config.json` が混ざっていないこと、最新（Latest）になっていることを確認します。
+- 添付が今回生成した配布物と一致すること、`config.json` が混ざっていないこと、最新（Latest）になっていることを確認します。

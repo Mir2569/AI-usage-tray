@@ -45,7 +45,7 @@ git log --oneline --decorate -5
 
 ## プロジェクト概要
 
-Antigravity の Windows 取得は agy usage --json 優先です。トークン統計と残量を区別し、5時間・週間の4行、旧方式、WSL を検証します。
+Antigravity は Windows・WSL ともに `antigravity-usage --json` を使用し、Gemini と Claude / GPT-OSS の共通枠を検証します。端末が一瞬表示される `agy` の自動呼び出しは行いません。
 
 AI Usage Tray は、Claude Code / Codex / Antigravity の残り使用量を Windows の通知領域に常駐表示する Python アプリです。
 
@@ -56,7 +56,7 @@ AI Usage Tray は、Claude Code / Codex / Antigravity の残り使用量を Wind
 - `config.example.json`: 公開用の設定サンプル。
 - `config.json`: ローカル設定。コミットしない。
 - `requirements.txt`: 実行依存。
-- `build_exe.bat`: Python 3.12 venv と PyInstaller による onedir ビルド。
+- `build_exe.bat`: Python 3.12 venv と PyInstaller による onedir ビルド。Inno Setup 6 でセットアップも生成。
 - `run.bat`, `setup.bat`, `start_hidden.vbs`: ローカル実行補助。
 - `CLAUDE.md`: 調査済み仕様と引き継ぎメモ。
 
@@ -160,4 +160,5 @@ Releases へバイナリ配布を追加するときの手順は `.agents/skills/
 - タグは `vX.Y.Z`（SemVer）。`main` の最新コミットを対象にする。
 - exe は **Python 3.12 専用 venv**＋PyInstaller onedir でビルドする（**3.14 は不可**）。
 - リリース zip（`AIUsageTray-vX.Y.Z-windows-x64.zip`）に**個人の `config.json` を同梱しない**。`app.ico` は exe 同階層へ同梱する。
+- セットアップと ZIP は同じビルドから作り、SHA256SUMS.txt とともに確認する。EXE 版の共有設定は配布しない。
 - リリースノートは絵文字なしで、既存リリース（v1.0.0 / v1.1.0 / v1.2.0）と同じ「主な変更 / インストール方法 / 動作要件 / 設定」構成にする。

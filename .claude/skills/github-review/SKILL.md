@@ -26,7 +26,7 @@ Pull Request、コミット差分、または作業中のローカル差分を�
 - `subprocess.run(..., shell=False)`、UTF-8 デコード、Windows の `CREATE_NO_WINDOW` が維持されているか。
 - `npx -y antigravity-usage --json` のフォールバックが Windows で壊れていないか。
 - WSL 切替（`wsl.enabled.*`）が既定 false で従来動作を維持し、`wsl.exe` 実行も `shell=False`・interop（`/mnt/`）誤実行回避が保たれているか。
-- PyInstaller onedir ビルドで必要なファイル、アイコン、設定コピーが壊れていないか。
+- PyInstaller onedir ビルドで必要なファイル、アイコン、個人設定の除外、共有設定の移行が壊れていないか。
 - README の使い方、診断手順、ビルド手順が実装と一致しているか。
 - `.bat` に日本語を入れて cp932 文字化けやコマンド誤実行を誘発していないか。
 

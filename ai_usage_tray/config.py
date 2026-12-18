@@ -13,7 +13,43 @@ if getattr(sys, "frozen", False):
     SCRIPT_DIR = os.path.dirname(os.path.abspath(sys.executable))
 else:
     SCRIPT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONFIG_PATH = os.path.join(SCRIPT_DIR, "config.json")
+FROZEN = getattr(sys, "frozen", False)
+CONFIG_DIR = os.path.join(os.environ["APPDATA"], "AIUsageTray") if FROZEN else SCRIPT_DIR
+CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
+
+
+def prepare_config():
+    """旧ポータブル版の設定を初回のみ移行し、元ファイルは保持する。"""
+    if not FROZEN:
+        return
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    legacy = os.path.join(SCRIPT_DIR, "config.json")
+    if not os.path.exists(CONFIG_PATH) and os.path.isfile(legacy):
+        with open(legacy, encoding="utf-8-sig") as src:
+            data = json.load(src)
+        if not isinstance(data, dict):
+            raise ValueError("設定ファイルの形式が不正です")
+        save_config(data, migrate=True)
+
+
+def save_config(data, migrate=False):
+    import tempfile
+    fd, tmp = tempfile.mkstemp(dir=CONFIG_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=4, ensure_ascii=False)
+        if migrate:
+            try:
+                os.rename(tmp, CONFIG_PATH)  # Windows では既存の移行先を上書きしない
+            except FileExistsError:
+                pass
+        else:
+            os.replace(tmp, CONFIG_PATH)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
 
 DEFAULT_CONFIG = {
     "refresh_seconds": 300,            # 自動更新間隔(秒)
@@ -24,7 +60,6 @@ DEFAULT_CONFIG = {
     # antigravity-usage が未検出のとき npx 経由で取得するか(既定は無効=opt-in)。
     # 有効にすると常駐アプリがバックグラウンドで npm からパッケージを取得・実行する。
     "antigravity_npx_fallback": False,
-    "antigravity_source": "auto",
     # npx フォールバック時に使う antigravity-usage の固定バージョン。
     # 空文字にすると無印(最新)になるが、サプライチェーンの観点から非推奨。
     "antigravity_usage_version": "0.2.9",
@@ -35,7 +70,7 @@ DEFAULT_CONFIG = {
         "enabled": {"claude": False, "codex": False, "antigravity": False},
     },
     # コマンドの明示パス(自動検出に失敗する場合のみ設定)
-    "paths": {"agy": "", "antigravity_usage": ""},
+    "paths": {"antigravity_usage": ""},
 }
 
 
@@ -78,4 +113,6 @@ def load_config():
         pass
     except Exception as e:
         print(f"[config] 読み込みエラー: {e}", file=sys.stderr)
+    cfg.pop("antigravity_source", None)
+    cfg["paths"].pop("agy", None)
     return cfg
