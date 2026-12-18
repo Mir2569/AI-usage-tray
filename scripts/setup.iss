@@ -20,32 +20,23 @@ SetupIconFile={#Payload}\app.ico
 UninstallDisplayIcon={app}\{#ExeName}
 LicenseFile={#Payload}\LICENSE
 WizardStyle=modern
-ShowLanguageDialog=yes
+ShowLanguageDialog=no
 Compression=lzma2
 SolidCompression=yes
 
 [Languages]
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
-Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
 ja.Menu=スタートメニューに追加する
-en.Menu=Add to the Start menu
 ja.Desktop=デスクトップにショートカットを作成する
-en.Desktop=Create a desktop shortcut
 ja.Login=Windowsログイン時に自動起動する
-en.Login=Start at Windows sign-in
 ja.Launch=AI Usage Tray を起動する
-en.Launch=Launch AI Usage Tray
 ja.DeleteData=ポータブル版も使用する共有設定を削除しますか？ 残す場合は「いいえ」を選んでください。
-en.DeleteData=Delete settings shared with the portable version? Choose No to keep them.
 ja.Keep=共有設定を削除できませんでした。
-en.Keep=Could not delete shared settings.
 
 ja.ImportFailed=旧設定をコピーできませんでした。旧フォルダーの設定は残っています。
-en.ImportFailed=Could not import the old settings. The original file is intact.
 ja.LinkFailed=旧自動起動の登録を退避できませんでした。スタートアップを確認してください。
-en.LinkFailed=Could not back up the old startup shortcut. Check your Startup folder.
 
 [Tasks]
 Name: "menu"; Description: "{cm:Menu}"
