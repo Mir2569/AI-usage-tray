@@ -12,7 +12,7 @@ Claude Code / Codex / Antigravity の残り使用量を Windows のタスクト�
 
 ## Antigravity の取得方式
 
-Windows は agy usage --json の response を優先し、失敗時は従来の npm 方式を使います。旧方式の仕様メモは antigravity-usage 選択時に適用してください。MCP 委任は AGENTS.md に従います。
+Windows と WSL は `antigravity-usage --json` の共通枠を取得。MCP 委任は AGENTS.md に従います。
 
 ## 何をするアプリか
 - バックグラウンドスレッドで既定 5 分ごと（`config.json` の `refresh_seconds`）に 3 サービスの残量を取得。
@@ -25,7 +25,7 @@ Windows は agy usage --json の response を優先し、失敗時は従来の n
 - `ai_usage_tray/` … 本体パッケージ（Issue #55 で責務ごとに分割）。
   - `__main__.py`（CLI/argparse）, `config.py`（既定設定・load/凍結パス）, `redact.py`（秘匿・マスク）, `utils.py`（日時整形・`run_cmd`/`resolve_cmd`）, `state.py`（共有ロック/キャッシュ）, `wsl.py`（WSL ヘルパー）, `collect.py`（集約・`summarize_text`）, `tray.py`（トレイ UI）, `gui.py`（設定ダイアログ）, `probe.py`（診断）, `constants.py`。
   - `providers/`（`codex.py` / `claude.py` / `antigravity.py` / `types.py`、`PROVIDERS` レジストリは `__init__.py`）。
-  - **凍結/非凍結の config パス**: `config.py` の `SCRIPT_DIR` は凍結時 `dirname(sys.executable)`、非凍結時 **パッケージの親**（`dirname(dirname(__file__))`）= リポジトリ/配布ルート。`config.json` は常にランチャ/exe と同階層から読む。
+  - **凍結/非凍結の config パス**: `config.py` の `SCRIPT_DIR` は凍結時 `dirname(sys.executable)`、非凍結時 **パッケージの親**（`dirname(dirname(__file__))`）= リポジトリ/配布ルート。設定は EXE 版が `%APPDATA%\AIUsageTray\config.json`、Python 版がランチャと同階層。
   - **設定再起動**: `tray.py` は `__file__` ではなく `sys.argv[0]` を再実行する（ランチャ/`-m` 両対応）。
 - `requirements.txt` … pystray, Pillow。
 - `config.example.json` / `config.json` … 設定（config.json は .gitignore 済み）。
@@ -84,27 +84,12 @@ Windows は agy usage --json の response を優先し、失敗時は従来の n
 - **`.bat` の `echo` 内の `>` は必ず `^>` でエスケープする**。`echo Done -> dist\...\AIUsageTray.exe` のように書くと `>` がリダイレクトとして解釈され、**できたての exe を echo の文字列で上書き**してしまう（11 バイトの壊れた exe →「アプリが使用できません」）。Python バージョンは無関係なので注意（2026-06-06 に build_exe.bat で実際に踏んだ）。
 - `subprocess` の出力は **UTF-8 + errors="replace"** で読む（`run_cmd`）。既定の cp932 デコードだと `UnicodeDecodeError` でスレッドが落ちる。
 - PowerShell の実行ポリシーで `npx.ps1`/`npm.ps1` がブロックされることがある。回避: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`、または cmd を使う／`.cmd` を明示。
-- exe 化(凍結)時は `config.json` を **exe と同じフォルダ**から読む（`sys.frozen` 判定で `SCRIPT_DIR = dirname(sys.executable)`）。
+- 旧 EXE の隣の設定は共有設定が存在しない場合に取り込む。自動起動は HKCU の Run キーを参照。常駐だけを名前付き mutex で排他制御する。
 
-## exe 化：解決済み（2026-06-06）
-- 原因確定: **Python 3.14 が PyInstaller と非互換**で、起動できない（「このアプリはお使いの PC では実行できません」）exe を生成していた。CPU/アーキは無関係（x64 で正しく生成されていた）。
-- 解決: **Python 3.12 の専用 venv でビルド**したら起動した（PE は x64、プロセス常駐を確認済み）。
-- 再ビルド手順（`build_exe.bat` がこの流れを自動化済み。`py -3.12` を優先し、無ければ既定 python にフォールバック）:
-  ```
-  winget install -e --id Python.Python.3.12       # 3.12 が無ければ
-  py -3.12 -m venv .venv312
-  .venv312\Scripts\python -m pip install -r requirements-build.txt   # pip/pyinstaller を固定（再現性）
-  .venv312\Scripts\python -m pip install -r requirements.txt
-  .venv312\Scripts\python -m PyInstaller --onedir --noconsole --clean --noconfirm ^
-      --name AIUsageTray --icon app.ico --hidden-import pystray._win32 ^
-      --collect-submodules ai_usage_tray ai_usage_tray.py
-  copy /Y config.json dist\AIUsageTray\config.json
-  ```
-  → 成果物: `dist\AIUsageTray\AIUsageTray.exe`（onedir。フォルダごと配布。config.json は exe と同階層）。
-  - エントリは薄いランチャ `ai_usage_tray.py` のまま。本体は `ai_usage_tray/` パッケージへ静的 import されるが、取りこぼし保険として `--collect-submodules ai_usage_tray`（`AIUsageTray.spec` では `collect_submodules('ai_usage_tray')`）を付ける。
-- 注意: `python -m PyInstaller` のままだと PATH の **3.14 を拾って再発**する。必ず 3.12 venv の python を使うこと（`build_exe.bat` は対応済み）。
-- `.venv312/` はビルド専用。`.gitignore` で除外推奨。
-- 代替の常駐手段として **`start_hidden.vbs`（pythonw）** も引き続き有効。
+## 配布物の作成
+
+`build_exe.bat` で Python 3.12 x64 専用 venv と PyInstaller を使う。Inno Setup 6 の ISCC.exe を PATH に追加する。`--portable-only` なら ZIP のみ。版は `ai_usage_tray/__init__.py` で管理する。
+`dist` のセットアップ・ZIP・SHA256SUMS.txt を確認し、個人用設定を含めない。手動更新と定期取得で端末が表示されないことも検証する。
 
 ## 動作確認の早道
 - `python ai_usage_tray.py --once` … 1 回だけ取得してテキスト表示。

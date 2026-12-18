@@ -3,11 +3,10 @@
 
 import os
 import sys
-import json
 import queue
 import threading
 
-from .config import CONFIG_PATH, SCRIPT_DIR
+from .config import FROZEN, SCRIPT_DIR, save_config
 from .wsl import _wsl_installed_distro_names
 
 
@@ -85,14 +84,7 @@ def run_settings_gui(cfg):
 
     ttk.Checkbutton(prov_lf, text="Claude Code (公式 OAuth API)", variable=var_claude).pack(anchor=tk.W, pady=2)
     ttk.Checkbutton(prov_lf, text="Codex (ローカルセッションログ)", variable=var_codex).pack(anchor=tk.W, pady=2)
-    ttk.Checkbutton(prov_lf, text="Antigravity", variable=var_antigravity).pack(anchor=tk.W, pady=2)
-
-    source_row = ttk.Frame(prov_lf)
-    source_row.pack(anchor=tk.W, pady=2)
-    ttk.Label(source_row, text="取得方式 (Windows) ").pack(side=tk.LEFT)
-    source = tk.StringVar(value=cfg.get("antigravity_source", "auto"))
-    ttk.Combobox(source_row, state="readonly", textvariable=source, width=20,
-                 values=("auto", "agy", "antigravity-usage")).pack(side=tk.LEFT)
+    ttk.Checkbutton(prov_lf, text="Antigravity (antigravity-usage)", variable=var_antigravity).pack(anchor=tk.W, pady=2)
 
     # 2. 自動更新間隔
     interval_lf = ttk.LabelFrame(main_frame, text="更新間隔", padding="10")
@@ -180,6 +172,13 @@ def run_settings_gui(cfg):
                              values=list(color_mode_labels.values()), width=20)
     cmb_color.pack(side=tk.LEFT, padx=5)
 
+    if FROZEN:
+        from .windows import startup_enabled, set_startup
+        was_enabled = startup_enabled()
+        startup = tk.BooleanVar(value=was_enabled)
+        ttk.Checkbutton(main_frame, text="Windowsログイン時に自動起動",
+                        variable=startup).pack(anchor=tk.W)
+
     # 保存/キャンセル
     btn_frame = ttk.Frame(main_frame)
     btn_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(10, 0))
@@ -196,7 +195,6 @@ def run_settings_gui(cfg):
         cfg["enabled"]["claude"] = var_claude.get()
         cfg["enabled"]["codex"] = var_codex.get()
         cfg["enabled"]["antigravity"] = var_antigravity.get()
-        cfg["antigravity_source"] = source.get()
         cfg["refresh_seconds"] = val
         cfg["icon_color_mode"] = color_label_to_mode.get(var_color_mode.get(), "classic")
         cfg["wsl"] = {
@@ -214,8 +212,9 @@ def run_settings_gui(cfg):
         cfg.pop("antigravity_show_autocomplete", None)
 
         try:
-            with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-                json.dump(cfg, f, indent=4, ensure_ascii=False)
+            save_config(cfg)
+            if FROZEN and startup.get() != was_enabled:
+                set_startup(startup.get())
             result["saved"] = True
             root.destroy()
         except Exception as e:

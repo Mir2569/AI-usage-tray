@@ -6,7 +6,7 @@
 import sys
 import argparse
 
-from .config import load_config, config_exists
+from .config import load_config, config_exists, prepare_config
 from .collect import collect, summarize_text
 from .gui import run_settings_gui
 from .probe import run_probe
@@ -30,6 +30,22 @@ def main():
         except Exception:
             pass
 
+    if not (args.settings or args.probe or args.probe_raw or args.once):
+        from .windows import tray_instance
+        with tray_instance() as first:
+            if first:
+                _run(args)
+    else:
+        _run(args)
+
+
+def _run(args):
+    try:
+        prepare_config()
+    except (OSError, ValueError) as exc:
+        from tkinter import messagebox
+        messagebox.showerror("AI Usage Tray", f"設定の準備に失敗しました。\n{exc}")
+        sys.exit(1)
     cfg = load_config()
 
     if args.settings:

@@ -129,16 +129,10 @@ def run_probe(cfg, show_raw=False):
         print(f"[Claude] raw (safe-subset): {json.dumps(redact_secrets(safe_raw), ensure_ascii=False)}")
     print()
 
-    results = collect(cfg)
-    ag = next((r for r in results if r["name"] == "Antigravity"), {})
-    print(f"[Antigravity] mode: {cfg.get('antigravity_source', 'auto')}  used: {ag.get('source', 'disabled')}")
-    print(f"[Antigravity] agy: {mask_path(resolve_cmd('agy', paths_cfg.get('agy', '')))}")
-    # 旧方式の生出力は明示要求時のみ取得し、agy の会話ID等を出力しない。
+    # antigravity-usage 生出力
     antigravity_uses_wsl = _provider_uses_wsl(cfg, "antigravity")
     print(f"[Antigravity] source: {_wsl_label(cfg) if antigravity_uses_wsl else 'Windows'}")
-    if not show_raw or ag.get("source") != "antigravity-usage":
-        cmd, reason = None, "旧方式の生出力なし"
-    elif antigravity_uses_wsl and not wsl_ready:
+    if antigravity_uses_wsl and not wsl_ready:
         cmd, reason = None, wsl_message
     else:
         cmd, reason = build_antigravity_cmd(cfg)
@@ -172,4 +166,4 @@ def run_probe(cfg, show_raw=False):
     print("=" * 60)
     print("正規化結果:")
     print("=" * 60)
-    print(summarize_text(results))
+    print(summarize_text(collect(cfg)))
