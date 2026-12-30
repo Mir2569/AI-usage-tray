@@ -53,9 +53,12 @@ ANTIGRAVITY_SUMMARY_UA = "antigravity/hub/2.43.1"
 
 
 def _is_nanobanana_model(name, model_id=""):
-    """NanoBanana 系(Gemini 同一枠の画像モデル)かどうかを判定する。"""
+    """NanoBanana 系(Gemini 同一枠の画像モデル)かどうかを判定する。
+    'Nano Banana 3' / 'gemini-nano-banana-3' / 'nano_banana' 等の表記揺れを吸収するため、
+    空白・ハイフン・アンダースコアを除去した文字列でも判定する。"""
     combined = f"{name or ''} {model_id or ''}".lower()
-    if any(kw in combined for kw in NANOBANANA_KEYWORDS):
+    compact = re.sub(r"[\s_-]+", "", combined)
+    if "nanobanana" in compact or any(kw in combined for kw in NANOBANANA_KEYWORDS):
         return True
     mid_low = str(model_id or "").lower()
     if "image" in mid_low and "gemini" in mid_low:
@@ -329,7 +332,7 @@ def _walk_find_models(obj, found, parent_key=None, depth=0):
         if (remain_key or used_key):
             name = None
             for cand in ("name", "model", "modelname", "model_name", "displayname",
-                         "display_name", "label", "id"):
+                         "display_name", "label", "modelid", "id"):
                 if cand in keys:
                     name = obj[keys[cand]]
                     break

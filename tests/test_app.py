@@ -40,6 +40,9 @@ class AppTests(unittest.TestCase):
         data = [
             {"label": "Gemini 3 Flash", "modelId": "gemini-3-flash", "remainingPercentage": 0.5},
             {"label": "Nano Banana 3", "modelId": "gemini-nano-banana-3", "remainingPercentage": 0.5},
+            # 表示名が無くハイフン区切りの modelId のみの場合でも除外され Gemini 枠を押し下げないこと
+            {"modelId": "gemini-nano-banana-3", "remainingPercentage": 0.1},
+            {"name": "nano-banana-pro", "remainingPercentage": 0.1},
             {"label": "Gemini 3.5 Flash Lite", "modelId": "gemini-2.5-flash",
              "remainingPercentage": 0.1, "isAutocompleteOnly": True},
             {"label": "Claude Opus 5.5", "modelId": "claude-opus-5-5", "remainingPercentage": 0.7},
@@ -65,6 +68,8 @@ class AppTests(unittest.TestCase):
                     "buckets": [
                         {"bucketId": "gemini-weekly", "window": "weekly",
                          "remainingFraction": 0.9, "resetTime": "2027-01-06T12:00:00Z"},
+                        {"bucketId": "gemini-nano-banana-weekly", "window": "weekly",
+                         "remainingFraction": 0.05, "resetTime": "2027-01-06T12:00:00Z"},
                         {"bucketId": "gemini-5h", "window": "5h",
                          "resetTime": "2027-01-01T05:00:00Z"},  # proto3 0.0 省略(=枯渇)
                     ],
