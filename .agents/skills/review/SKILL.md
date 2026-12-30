@@ -26,7 +26,7 @@ Pull Request、コミット差分、または作業中のローカル差分を�
 - `run_cmd` の `CREATE_NO_WINDOW`、`.cmd`/`.bat` 以外の `shell=False`、UTF-8 優先＋CP932 フォールバックデコード（`_decode_best`）が維持されているか。
 - Antigravity で端末が一瞬開く `agy` CLI の自動呼び出しを行っていないか。`antigravity_npx_fallback`（既定 `false`・バージョン固定）と `antigravity-usage --json` フォールバック、NanoBanana 除外が壊れていないか。
 - WSL 切替（`wsl.enabled.*`）が既定 false で従来動作を維持し、`wsl.exe` 実行も `shell=False`・interop（`/mnt/`）誤実行回避が保たれているか。
-- PyInstaller onedir ビルドと Inno Setup（`scripts/build.py`, `scripts/setup.iss`）で必要なファイル、アイコン、個人設定の除外、共有設定（`%APPDATA%\AIUsageTray\config.json`）の移行、単一常駐排他が壊れていないか。
+- PyInstaller onedir ビルドと Inno Setup（`scripts/build.py`, `scripts/setup.iss`）で必要なファイル、アイコン、個人設定の除外、共有設定（`%APPDATA%\AIUsageTray\config.json`）の移行、単一常駐排他が壊れていないか。GitHub 標準の SHA-256 表示と重複する `SHA256SUMS.txt` 等の生成・添付を持ち込んでいないか。
 - README・`AGENTS.md`・`CLAUDE.md` の使い方、診断手順、ビルド手順が実装と一致しているか。`.agents/skills/` と `.claude/skills/` が同期されているか。
 - `.bat` に日本語や未エスケープの `>` を入れて cp932 文字化けやリダイレクト事故を誘発していないか。
 

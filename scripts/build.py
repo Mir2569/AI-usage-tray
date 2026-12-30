@@ -1,7 +1,6 @@
 """同じ一時ビルドから ZIP と Inno Setup を生成する。"""
 import argparse
 import ast
-import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -23,6 +22,10 @@ def build(portable_only):
     version = next(ast.literal_eval(n.value) for n in tree.body
                    if isinstance(n, ast.Assign) and n.targets[0].id == "__version__")
     DIST.mkdir(exist_ok=True)
+    # GitHub Releases がアセットの SHA-256 を標準表示するため、SHA256SUMS.txt は生成しない。
+    stale_sums = DIST / "SHA256SUMS.txt"
+    if stale_sums.exists():
+        stale_sums.unlink()
     with tempfile.TemporaryDirectory(dir=DIST) as tmp:
         out = Path(tmp)
         subprocess.run([
@@ -47,10 +50,7 @@ def build(portable_only):
             subprocess.run([compiler, "/Q", f"/DAppVersion={version}", f"/DPayload={folder}",
                             f"/O{out}", str(ROOT / "scripts/setup.iss")], check=True)
             files.append(out / "AIUsageTray-Setup.exe")
-        sums = out / "SHA256SUMS.txt"
-        sums.write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
-                                for p in files), encoding="ascii")
-        for p in files + [sums]:
+        for p in files:
             print(p.replace(DIST / p.name))
 
 

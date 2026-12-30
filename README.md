@@ -94,8 +94,8 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 
 Python 3.12 x64 と Inno Setup 6（日本語言語ファイルを含む）を用意し、`ISCC.exe` を PATH に追加します。
 
-- `.\build_exe.bat` で専用環境 `.venv312` を準備し、`dist` にセットアップ、ポータブル ZIP、`SHA256SUMS.txt` を生成します。個人用設定は含みません。
-- `.\build_exe.bat --portable-only` は Inno Setup 不要で、ZIP とそのチェックサムのみを生成します。
+- `.\build_exe.bat` で専用環境 `.venv312` を準備し、`dist` に日本語セットアップとポータブル ZIP を生成します。個人用設定は含みません。
+- `.\build_exe.bat --portable-only` は Inno Setup 不要で、ポータブル ZIP のみを生成します。
 - `.\.venv312\Scripts\python.exe -m unittest discover -s tests` でテストできます。診断にはソース版の `--probe` を使用してください。
 
 ## 設定（任意）
