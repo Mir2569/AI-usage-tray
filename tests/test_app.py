@@ -200,3 +200,38 @@ class AppTests(unittest.TestCase):
              patch.object(windows.winreg, "DeleteValue") as delete:
             windows.set_startup(False)
             delete.assert_not_called()
+
+    def test_build_does_not_generate_sha256sums(self):
+        import contextlib
+        import io
+        from scripts import build as build_script
+
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as d:
+            dist_dir = Path(d) / "dist"
+            dist_dir.mkdir()
+            (dist_dir / "SHA256SUMS.txt").write_text("stale", encoding="ascii")
+
+            def fake_run(cmd, **kwargs):
+                if "-m" in cmd and "PyInstaller" in cmd:
+                    distpath = Path(cmd[cmd.index("--distpath") + 1])
+                    out_folder = distpath / "AIUsageTray"
+                    out_folder.mkdir(parents=True, exist_ok=True)
+                    (out_folder / "AIUsageTray.exe").write_bytes(b"exe")
+                else:
+                    out_arg = next(a[2:] for a in cmd if a.startswith("/O"))
+                    (Path(out_arg) / "AIUsageTray-Setup.exe").write_bytes(b"setup")
+
+            with patch.object(build_script, "DIST", dist_dir), \
+                 patch.object(build_script.sys, "version_info", (3, 12, 10)), \
+                 patch.object(build_script.sys, "maxsize", 2**63 - 1), \
+                 patch.object(build_script.sys, "prefix", "venv"), \
+                 patch.object(build_script.sys, "base_prefix", "base"), \
+                 patch.object(build_script.shutil, "which", return_value="ISCC.exe"), \
+                 patch.object(build_script.subprocess, "run", side_effect=fake_run), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                build_script.build(portable_only=False)
+
+            produced = sorted(p.name for p in dist_dir.iterdir())
+            self.assertNotIn("SHA256SUMS.txt", produced)
+            self.assertIn("AIUsageTray-Setup.exe", produced)
+            self.assertTrue(any(name.endswith("-windows-x64.zip") for name in produced))

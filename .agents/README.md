@@ -5,7 +5,7 @@
 - `skills/issue/SKILL.md`: GitHub Issue の起票、整理、調査用。
 - `skills/pr/SKILL.md`: Pull Request の作成、本文テンプレート、Issue 連動用。
 - `skills/review/SKILL.md`: Pull Request やローカル差分レビュー用（GitHub PR では該当行へインラインコメントで投稿）。
-- `skills/release/SKILL.md`: GitHub Releases へのバイナリ配布（セットアップ・ZIP・チェックサム・リリースノート）用。
+- `skills/release/SKILL.md`: GitHub Releases へのバイナリ配布（セットアップ・ZIP・リリースノート）用。
 
 ## `.claude/skills/` との同期
 

@@ -56,7 +56,7 @@ AI Usage Tray は、Claude Code / Codex / Antigravity の残り使用量を Wind
 - `config.example.json`: 公開用の設定サンプル。
 - `config.json`: ローカル設定（EXE 版は `%APPDATA%\AIUsageTray\config.json`）。コミットしない。
 - `requirements.txt`, `requirements-build.txt`: 実行依存およびビルド依存。
-- `build_exe.bat`, `scripts/build.py`, `scripts/setup.iss`: Python 3.12 x64 venv と PyInstaller による onedir ビルド、および Inno Setup 6 による日本語セットアップ・ポータブル ZIP・`SHA256SUMS.txt` 生成。
+- `build_exe.bat`, `scripts/build.py`, `scripts/setup.iss`: Python 3.12 x64 venv と PyInstaller による onedir ビルド、および Inno Setup 6 による日本語セットアップ・ポータブル ZIP 生成。
 - `tests/test_app.py`: `unittest` による単体テスト。
 - `run.bat`, `setup.bat`, `start_hidden.vbs`: ローカル実行補助。
 - `CLAUDE.md`: 調査済み仕様と引き継ぎメモ。
@@ -133,6 +133,7 @@ README、Agent Skill、設定サンプルなどのドキュメントのみを変
 - `config.json` などのローカル状態がコミット対象に入っていないか。
 - `config.example.json` と実装の設定キー（`DEFAULT_CONFIG`）がずれていないか。
 - Windows の文字コード（UTF-8 優先＋CP932 フォールバック）、PowerShell、`.bat`、`subprocess`（`CREATE_NO_WINDOW`）、PyInstaller onedir ビルド・Inno Setup が壊れていないか。
+- ビルド・リリース処理に `SHA256SUMS.txt` などのチェックサムファイル生成・添付やハッシュの二重記載を持ち込んでいないか（GitHub Releases が標準で各アセットの SHA-256 を表示するため不要・禁止）。
 - コマンド解決（絶対パス探索）やサブプロセス実行の安全性、`agy` 自動呼び出し禁止が維持されているか。
 - OAuth トークン、project ID、メールアドレス、API レスポンス、ローカルパスを不用意に出力していないか。
 - WSL 切替（`wsl.enabled.*`）が既定 false で、設定なしの従来 Windows 動作を維持しているか。`wsl.exe` 実行も `shell=False` と interop（`/mnt/`）誤実行回避が保たれているか。
@@ -164,5 +165,6 @@ Releases へバイナリ配布を追加するときの手順は `.agents/skills/
 - タグは `vX.Y.Z`（SemVer）。`main` の最新コミットを対象とし、`ai_usage_tray/__init__.py` の `__version__` と一致させる。
 - exe は **Python 3.12 x64 専用 venv**（`.venv312`）＋PyInstaller onedir でビルドする（**3.14 は不可**）。
 - リリース zip（`AIUsageTray-vX.Y.Z-windows-x64.zip`）に**個人の `config.json` を同梱しない**。`app.ico` と `LICENSE` は exe 同階層へ同梱する。
-- 日本語セットアップ（`AIUsageTray-Setup.exe`）と ZIP は同じビルドから作り、`SHA256SUMS.txt` とともに確認する。EXE 版の共有設定（`%APPDATA%\AIUsageTray\config.json`）は配布しない。
+- 日本語セットアップ（`AIUsageTray-Setup.exe`）と ZIP は同じビルドから作る。EXE 版の共有設定（`%APPDATA%\AIUsageTray\config.json`）は配布しない。
+- **チェックサムファイル（`SHA256SUMS.txt` 等）は生成・添付しない**。GitHub Releases が各アセットに `sha256:...` を標準で自動表示するため、別ファイルの配置やリリースノート本文へのハッシュ記載は二重表示になり不要（過去リリースからも排除済み）。
 - リリースノートは絵文字なしで、既存リリース（v1.0.0〜v1.3.0）と同じ「主な変更 / インストール方法 / 動作要件 / 設定」構成にする。

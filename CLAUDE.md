@@ -27,7 +27,7 @@ Claude Code / Codex / Antigravity の残り使用量を Windows のタスクト�
   - **設定再起動**: `tray.py` の `_settings_launcher_cmd()` は凍結 EXE / `ai_usage_tray.py` / `python -m ai_usage_tray` の起動経路を判別して `--settings` サブプロセスを起動する。
 - `requirements.txt`（`pystray`, `Pillow`） / `requirements-build.txt`（`pyinstaller` 等）。
 - `config.example.json` / `config.json` … 設定（`config.json` は `.gitignore` 済み）。
-- `build_exe.bat`, `scripts/build.py`, `scripts/setup.iss` … Python 3.12 x64 専用 `.venv312` 上で PyInstaller onedir ビルドを行い、同一ペイロードからポータブル ZIP・日本語セットアップ（Inno Setup 6）・`SHA256SUMS.txt` を `dist/` に生成。
+- `build_exe.bat`, `scripts/build.py`, `scripts/setup.iss` … Python 3.12 x64 専用 `.venv312` 上で PyInstaller onedir ビルドを行い、同一ペイロードからポータブル ZIP と日本語セットアップ（Inno Setup 6）を `dist/` に生成。
 - `tests/test_app.py` … `unittest` 単体テスト。
 - `run.bat`, `start_hidden.vbs`, `setup.bat` … Python ソース実行補助。
 - `app.ico` … exe 埋め込み・設定ウィンドウ用アイコン。
@@ -84,7 +84,7 @@ Claude Code / Codex / Antigravity の残り使用量を Windows のタスクト�
 
 ## 配布物の作成
 
-`.\build_exe.bat`（内部で `scripts/build.py` と `scripts/setup.iss` を実行）により Python 3.12 x64 専用 `.venv312` と PyInstaller onedir でビルドする。Inno Setup 6 の `ISCC.exe`（日本語言語ファイル含む）が PATH にあれば日本語セットアップ `AIUsageTray-Setup.exe`・ポータブル ZIP・`SHA256SUMS.txt` を同一ビルドから `dist/` に出力し、`--portable-only` 指定時は ZIP とチェックサムのみを生成する。版番号は `ai_usage_tray/__init__.py` の `__version__` で一元管理し、個人用 `config.json` 混入時はビルドスクリプトが例外で中止する。
+`.\build_exe.bat`（内部で `scripts/build.py` と `scripts/setup.iss` を実行）により Python 3.12 x64 専用 `.venv312` と PyInstaller onedir でビルドする。Inno Setup 6 の `ISCC.exe`（日本語言語ファイル含む）が PATH にあれば日本語セットアップ `AIUsageTray-Setup.exe` とポータブル ZIP を同一ビルドから `dist/` に出力し、`--portable-only` 指定時は ZIP のみを生成する。GitHub Releases が各アセットの SHA-256 を標準表示するため、`SHA256SUMS.txt` 等のチェックサムファイルは生成・添付しない。版番号は `ai_usage_tray/__init__.py` の `__version__` で一元管理し、個人用 `config.json` 混入時はビルドスクリプトが例外で中止する。
 
 ## 動作確認・テストの早道
 - `python -X utf8 ai_usage_tray.py --once` … 1 回だけ取得してテキスト表示。
