@@ -28,7 +28,7 @@ Claude Code / Codex / Antigravity の残り使用量を、Windows のタスク�
 
 - 旧版の `shell:startup` にある `AIUsageTray.lnk` が引数なしで旧 `AIUsageTray.exe` を指している場合、セットアップが旧設定を引き継ぎ、リンクを共有設定フォルダーに退避します。別名のショートカットは手動で解除してください。
 - 共有設定がない場合は起動する EXE の隣の `config.json` も初回に取り込めます。旧版を別フォルダーから移行する場合は、起動前に旧設定を共有先へコピーしてください。既存の共有設定を優先します。
-- Antigravity は `antigravity-usage --json` から Gemini と Claude / GPT-OSS の共通枠を取得します。旧設定の `antigravity_source` と `paths.agy` は無視されます。
+- Antigravity は `antigravity-usage login` の認証情報（読み取り専用）と `antigravity-usage --json` を使い、Gemini と Claude / GPT-OSS の 5時間枠・週間枠を取得します（週間枠が取得できない場合は共通枠へフォールバックし、Gemini と同一枠の NanoBanana 系モデルは重複表示しません）。旧設定の `antigravity_source` と `paths.agy` は無視されます。
 
 **初回起動時**（`config.json` が無いとき）は、トレイ常駐の前に設定ダイアログが自動で開きます。使うプロバイダ・更新間隔・WSL データソース・配色モードを選んで「保存」すると、その内容で `config.json` が作成されて常駐が始まります。「キャンセル」で閉じると既定設定のまま常駐し、次回起動でまた表示されます（詳細は後述の「[設定（任意）](#設定任意)」を参照）。
 
@@ -51,7 +51,7 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 |---|---|---|
 | **Claude Code** | 公式 OAuth usage API（`api.anthropic.com/api/oauth/usage`） | 5時間枠・週枠の使用%とリセット時刻（公式値）|
 | **Codex** | `~/.codex/sessions` のセッションログを直接読む | 5時間枠・週枠の使用%とリセット時刻（公式値）|
-| **Antigravity** | `antigravity-usage`（npm）の `--json` 出力 | 各モデルの残り%とリセット時刻（公式値）|
+| **Antigravity** | `antigravity-usage`（npm）の認証情報 / `--json` 出力 | Gemini・Claude / GPT-OSS の5時間枠・週間枠の残り%とリセット時刻（公式値）|
 
 3ツールとも残り%が公式に取れます。
 
@@ -72,7 +72,7 @@ python ai_usage_tray.py --probe-raw # 上記に加えて外部CLIの生出力も
 
 - **Claude**: `~/.claude/.credentials.json` の OAuth アクセストークンを使って公式 API を叩きます。トークンは Claude Code を使うと自動更新されます。期限切れなら一度 Claude Code を起動すれば直ります。
 - **Codex**: 追加インストール不要。Codex で一度メッセージを送るとセッションログが作られ、そこから読みます。
-- **Antigravity**: `antigravity-usage`（npm）が必要。**既定では未導入時に何もしません**（`npm i -g antigravity-usage` での導入を推奨）。`config.json` で `antigravity_npx_fallback: true` にすると、未導入時に `npx -y antigravity-usage@<版>` で取得します（後述の注意あり）。Antigravity の **IDE が起動していれば**ローカル接続で取得できます。
+- **Antigravity**: `antigravity-usage`（npm）が必要。**既定では未導入時に何もしません**（`npm i -g antigravity-usage` での導入を推奨）。5時間枠に加えて**週間枠**も表示するには `antigravity-usage login` で一度ログインしてください（IDE のローカル接続のみを使う場合は 5時間の共通枠表示にフォールバックします）。`config.json` で `antigravity_npx_fallback: true` にすると、未導入時に `npx -y antigravity-usage@<版>` で取得します（後述の注意あり）。
 
 > ### 💡 WSL でも使えます
 > WSL（Windows Subsystem for Linux）上で Claude Code / Codex / Antigravity を使っている場合は、provider ごとに **WSL 側の認証情報・セッションログ・CLI を参照して計測**できます。Windows 側と WSL 側を provider 単位で混在させることも可能です。
@@ -108,7 +108,7 @@ Python 版はリポジトリ直下の `config.json` を使用します。`config
 - `codex_max_days`: Codex セッションログをさかのぼって探す日数。既定10日。
 - `enabled`: 表示するツールだけ true。
 - `icon_color_mode`: アイコンの配色モード。`"classic"`（緑→黄→赤・既定）/ `"colorblind"`（青→黄→赤）。緑と赤が見分けづらい場合は `"colorblind"` を選びます。「設定...」→「アイコン表示」からも変更できます。
-- Antigravity のモデルはファミリ単位の**共通枠**に自動でまとめて表示されます。`Gemini (共通枠)` を上段、`Claude / GPT-OSS (共通枠)` を下段に固定し、オートコンプリート専用モデルは常に除外します（表示行には現れないため、旧 `antigravity_show_autocomplete` 設定は撤去しました）。
+- Antigravity のモデルはファミリ単位で自動でまとめて表示されます。週間枠を取得できる場合は `Gemini (5時間)` / `Gemini (週間)` / `Claude / GPT-OSS (5時間)` / `Claude / GPT-OSS (週間)` の固定順、ローカル接続のみのフォールバック時は `Gemini (共通枠)` / `Claude / GPT-OSS (共通枠)` の固定順で表示し、オートコンプリート専用モデルと Gemini 同一枠の NanoBanana 系モデルは常に除外します（旧 `antigravity_show_autocomplete` 設定は撤去済み）。
 - `antigravity_npx_fallback`: `antigravity-usage` が未検出のとき `npx` 経由で取得するか（**既定 false = opt-in**）。⚠ 有効にすると、常駐アプリがバックグラウンドで（既定5分ごとや初回・キャッシュ切れ時に）**npm からパッケージを取得・実行**します。気になる場合は無効のまま `npm i -g antigravity-usage` で導入するか、`paths.antigravity_usage` で実行ファイルを明示してください。
 - `antigravity_usage_version`: 上記 npx フォールバック時に使う固定バージョン（既定 `"0.2.9"`）。空文字にすると無印（最新）になりますが、サプライチェーンの観点から**非推奨**です。
 - `wsl.distro`: WSL のディストリビューション名。空文字なら Windows 側 `wsl.exe` の既定ディストリビューションを使います。設定ダイアログでは検出済み distro を候補から選べますが、空欄や候補外の手入力も可能です。既定は `wsl -l -v` で `*` が付いている distro です（例: `"Ubuntu-24.04"`）。解決できる場合、メニューや診断の `WSL:` 表示には実際の distro 名が出ます。
@@ -237,11 +237,15 @@ graph TD
     subgraph BASE["基盤層"]
         WSL["wsl.py<br/>WSL ヘルパー"]
         CONFIG["config.py<br/>設定・凍結パス"]
+        WIN["windows.py<br/>単一常駐・自動起動"]
         STATE["state.py<br/>共有ロック/キャッシュ"]
         UTILS["utils.py<br/>run_cmd・日時整形"]
         REDACT["redact.py<br/>秘匿・マスク"]
         CONST["constants.py<br/>定数"]
     end
+
+    M --> WIN
+    GUI --> WIN
 
     TRAY --> COLLECT
     PROBE --> COLLECT

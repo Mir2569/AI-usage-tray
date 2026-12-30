@@ -14,5 +14,9 @@ cfg_lock = threading.Lock()
 claude_lock = threading.Lock()
 _claude_cache = {"ts": 0.0, "data": None, "source": None}
 
+# Antigravity クォータ集計 API レスポンスの 90 秒キャッシュとその排他ロック。
+antigravity_lock = threading.Lock()
+_antigravity_cache = {"ts": 0.0, "data": None, "source": None}
+
 # トレイ UI(アイコン/メニュー更新)を直列化するロック。
 ui_lock = threading.Lock()

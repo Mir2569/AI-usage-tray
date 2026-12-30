@@ -45,18 +45,19 @@ git log --oneline --decorate -5
 
 ## プロジェクト概要
 
-Antigravity は Windows・WSL ともに `antigravity-usage --json` を使用し、Gemini と Claude / GPT-OSS の共通枠を検証します。端末が一瞬表示される `agy` の自動呼び出しは行いません。
+Antigravity は Windows・WSL ともに `antigravity-usage login` の保存済み OAuth トークン（読み取り専用）による Cloud Code クォータ集計 API（`v1internal:retrieveUserQuotaSummary`）および `antigravity-usage --json` フォールバックを使用し、Gemini と Claude / GPT-OSS の 5時間枠・週間枠を検証します（Gemini と同一枠の NanoBanana 系モデルは重複表示しません）。端末が一瞬表示される `agy` の自動呼び出しは行いません。
 
 AI Usage Tray は、Claude Code / Codex / Antigravity の残り使用量を Windows の通知領域に常駐表示する Python アプリです。
 
 主な構成:
 
 - `ai_usage_tray.py`: 薄いランチャ。実体は `ai_usage_tray/` パッケージへ委譲（`python -m ai_usage_tray` でも起動可）。
-- `ai_usage_tray/`: 本体パッケージ。トレイ UI（`tray.py`）、各 provider（`providers/`）、設定読み込み（`config.py`）、WSL ヘルパー（`wsl.py`）、診断（`probe.py`）、設定 GUI（`gui.py`）等に分割。
+- `ai_usage_tray/`: 本体パッケージ。CLI エントリ（`__main__.py`）、トレイ UI（`tray.py`）、各 provider（`providers/`）、設定読み込み・移行（`config.py`）、Windows 単一常駐・自動起動（`windows.py`）、WSL ヘルパー（`wsl.py`）、集約（`collect.py`）、診断（`probe.py`）、設定 GUI（`gui.py`）、秘匿（`redact.py`）、共有状態（`state.py`）、共通ユーティリティ（`utils.py`）、定数（`constants.py`）に分割。
 - `config.example.json`: 公開用の設定サンプル。
-- `config.json`: ローカル設定。コミットしない。
-- `requirements.txt`: 実行依存。
-- `build_exe.bat`: Python 3.12 venv と PyInstaller による onedir ビルド。Inno Setup 6 でセットアップも生成。
+- `config.json`: ローカル設定（EXE 版は `%APPDATA%\AIUsageTray\config.json`）。コミットしない。
+- `requirements.txt`, `requirements-build.txt`: 実行依存およびビルド依存。
+- `build_exe.bat`, `scripts/build.py`, `scripts/setup.iss`: Python 3.12 x64 venv と PyInstaller による onedir ビルド、および Inno Setup 6 による日本語セットアップ・ポータブル ZIP・`SHA256SUMS.txt` 生成。
+- `tests/test_app.py`: `unittest` による単体テスト。
 - `run.bat`, `setup.bat`, `start_hidden.vbs`: ローカル実行補助。
 - `CLAUDE.md`: 調査済み仕様と引き継ぎメモ。
 
@@ -77,9 +78,9 @@ AI Usage Tray は、Claude Code / Codex / Antigravity の残り使用量を Wind
 
 特に注意すること:
 
-- Claude Code の OAuth トークンは `~/.claude/.credentials.json` または環境変数から読むだけにし、ログや README、Issue、PR に値を出さない。WSL 切替時は WSL 側 `~/.claude/.credentials.json` / `CLAUDE_CODE_OAUTH_TOKEN` を参照するが、同様に値は出さない。
-- `python ai_usage_tray.py --probe` の出力を外部に貼るときは、API レスポンスやローカルパスに不要な情報が含まれていないか確認する。WSL 側の `/home/<user>` や `/mnt/<drive>/Users/<user>` も `mask_path` でマスクされるが、貼る前に必ず目視確認する。
-- `npx -y antigravity-usage --json` など外部コマンドの出力をそのまま公開しない。
+- Claude Code の OAuth トークン（`~/.claude/.credentials.json` / `CLAUDE_CODE_OAUTH_TOKEN`）および Antigravity の `antigravity-usage` 保存済み OAuth トークン・`projectId`（Windows `%APPDATA%\antigravity-usage\` / WSL `~/.config/antigravity-usage/`）は読み取り専用で扱うだけにし、ログや README、Issue、PR に値を出さない。
+- `python ai_usage_tray.py --probe`（生出力非表示）や `--probe-raw`（秘匿済み生出力表示）の出力を外部に貼るときは、API レスポンスやメールアドレス、project ID、ローカルパスに不要な情報が含まれていないか確認する。WSL 側の `/home/<user>` や `/mnt/<drive>/Users/<user>` も `mask_path` でマスクされるが、貼る前に必ず目視確認する。
+- `antigravity-usage --json` など外部コマンドや API の生出力をそのまま公開しない。
 
 ## 開発コマンド
 
@@ -92,13 +93,14 @@ python -m pip install -r requirements.txt
 1 回だけ取得して確認:
 
 ```powershell
-python ai_usage_tray.py --once
+python -X utf8 ai_usage_tray.py --once
 ```
 
-診断:
+診断（生出力非表示 / 秘匿済み生出力つき）:
 
 ```powershell
-python ai_usage_tray.py --probe
+python -X utf8 ai_usage_tray.py --probe
+python -X utf8 ai_usage_tray.py --probe-raw
 ```
 
 トレイ常駐起動:
@@ -107,10 +109,11 @@ python ai_usage_tray.py --probe
 python ai_usage_tray.py
 ```
 
-ビルド:
+ビルド（セットアップ＋ZIP / ZIP のみ）:
 
 ```powershell
 .\build_exe.bat
+.\build_exe.bat --portable-only
 ```
 
 ## 検証コマンド
@@ -118,19 +121,20 @@ python ai_usage_tray.py
 変更内容に応じて、可能な範囲で実行します。
 
 ```powershell
-python -m py_compile ai_usage_tray.py
+python -m compileall -q ai_usage_tray.py ai_usage_tray scripts tests
+python -m unittest discover -s tests -v
 git diff --check
 ```
 
-README、Agent Skill、設定サンプルなどのドキュメントのみを変更した場合も、`git diff --check` は実行してください。
+README、Agent Skill、設定サンプルなどのドキュメントのみを変更した場合も、`git diff --check` は実行してください。`.agents/skills/` を編集した場合は `.claude/skills/` と完全一致していることも確認します。
 
 ## レビュー観点
 
 - `config.json` などのローカル状態がコミット対象に入っていないか。
-- `config.example.json` と実装の設定キーがずれていないか。
-- Windows の文字コード、PowerShell、`.bat`、`subprocess`、PyInstaller onedir ビルドが壊れていないか。
-- `shell=False` やコマンド解決の安全性が維持されているか。
-- OAuth トークン、API レスポンス、ローカルパスを不用意に出力していないか。
+- `config.example.json` と実装の設定キー（`DEFAULT_CONFIG`）がずれていないか。
+- Windows の文字コード（UTF-8 優先＋CP932 フォールバック）、PowerShell、`.bat`、`subprocess`（`CREATE_NO_WINDOW`）、PyInstaller onedir ビルド・Inno Setup が壊れていないか。
+- コマンド解決（絶対パス探索）やサブプロセス実行の安全性、`agy` 自動呼び出し禁止が維持されているか。
+- OAuth トークン、project ID、メールアドレス、API レスポンス、ローカルパスを不用意に出力していないか。
 - WSL 切替（`wsl.enabled.*`）が既定 false で、設定なしの従来 Windows 動作を維持しているか。`wsl.exe` 実行も `shell=False` と interop（`/mnt/`）誤実行回避が保たれているか。
 - README の使い方と実際のコマンドが一致しているか。
 
@@ -157,8 +161,8 @@ git pull origin main
 
 Releases へバイナリ配布を追加するときの手順は `.agents/skills/release/SKILL.md`（Claude Code では `/github-release`）にまとめています。要点だけ抜粋:
 
-- タグは `vX.Y.Z`（SemVer）。`main` の最新コミットを対象にする。
-- exe は **Python 3.12 専用 venv**＋PyInstaller onedir でビルドする（**3.14 は不可**）。
-- リリース zip（`AIUsageTray-vX.Y.Z-windows-x64.zip`）に**個人の `config.json` を同梱しない**。`app.ico` は exe 同階層へ同梱する。
-- セットアップと ZIP は同じビルドから作り、SHA256SUMS.txt とともに確認する。EXE 版の共有設定は配布しない。
-- リリースノートは絵文字なしで、既存リリース（v1.0.0 / v1.1.0 / v1.2.0）と同じ「主な変更 / インストール方法 / 動作要件 / 設定」構成にする。
+- タグは `vX.Y.Z`（SemVer）。`main` の最新コミットを対象とし、`ai_usage_tray/__init__.py` の `__version__` と一致させる。
+- exe は **Python 3.12 x64 専用 venv**（`.venv312`）＋PyInstaller onedir でビルドする（**3.14 は不可**）。
+- リリース zip（`AIUsageTray-vX.Y.Z-windows-x64.zip`）に**個人の `config.json` を同梱しない**。`app.ico` と `LICENSE` は exe 同階層へ同梱する。
+- 日本語セットアップ（`AIUsageTray-Setup.exe`）と ZIP は同じビルドから作り、`SHA256SUMS.txt` とともに確認する。EXE 版の共有設定（`%APPDATA%\AIUsageTray\config.json`）は配布しない。
+- リリースノートは絵文字なしで、既存リリース（v1.0.0〜v1.3.0）と同じ「主な変更 / インストール方法 / 動作要件 / 設定」構成にする。

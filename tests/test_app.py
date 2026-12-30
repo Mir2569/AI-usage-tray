@@ -1,15 +1,22 @@
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from ai_usage_tray import __main__ as entry, config, windows, wsl
+from ai_usage_tray import __main__ as entry, config, redact, state, windows, wsl
 from ai_usage_tray.providers import antigravity as ag
 
 
 class AppTests(unittest.TestCase):
+    def setUp(self):
+        with state.antigravity_lock:
+            state._antigravity_cache["ts"] = 0.0
+            state._antigravity_cache["data"] = None
+            state._antigravity_cache["source"] = None
+
     def test_legacy_settings(self):
         with tempfile.TemporaryDirectory(dir=Path.cwd()) as d:
             home = Path(d)
@@ -29,15 +36,117 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(config.load_config()["refresh_seconds"], 678)
                 self.assertTrue(old.exists())
 
-    def test_pools(self):
-        data = [{"name": model, "remainingFraction": value}
-                for model, value in [("Gemini", .5), ("Claude", .7), ("GPT", .5)]]
-        with patch.object(ag, "resolve_cmd", return_value="antigravity-usage.cmd") as resolve, \
+    def test_pools_cli_fallback_excludes_nanobanana(self):
+        data = [
+            {"label": "Gemini 3 Flash", "modelId": "gemini-3-flash", "remainingPercentage": 0.5},
+            {"label": "Nano Banana 3", "modelId": "gemini-nano-banana-3", "remainingPercentage": 0.5},
+            # 表示名が無くハイフン区切りの modelId のみの場合でも除外され Gemini 枠を押し下げないこと
+            {"modelId": "gemini-nano-banana-3", "remainingPercentage": 0.1},
+            {"name": "nano-banana-pro", "remainingPercentage": 0.1},
+            {"label": "Gemini 3.5 Flash Lite", "modelId": "gemini-2.5-flash",
+             "remainingPercentage": 0.1, "isAutocompleteOnly": True},
+            {"label": "Claude Opus 5.5", "modelId": "claude-opus-5-5", "remainingPercentage": 0.7},
+            {"label": "GPT-OSS", "modelId": "gpt-oss", "remainingPercentage": 0.5},
+        ]
+        with patch.object(ag, "_read_antigravity_auth", return_value=(None, None, None)), \
+             patch.object(ag, "resolve_cmd", return_value="antigravity-usage.cmd") as resolve, \
              patch.object(ag, "run_cmd", return_value=(0, json.dumps(data), "")) as run:
             result = ag.provider_antigravity({"antigravity_source": "agy"})
             resolve.assert_called_once_with("antigravity-usage", "")
             run.assert_called_once_with(["antigravity-usage.cmd", "--json"], timeout=60)
-            self.assertEqual([w["remaining_pct"] for w in result["windows"]], [50, 50])
+            self.assertTrue(result["ok"])
+            self.assertEqual(
+                [(w["label"], w["remaining_pct"]) for w in result["windows"]],
+                [("Gemini (共通枠)", 50.0), ("Claude / GPT-OSS (共通枠)", 50.0)],
+            )
+
+    def test_quota_summary_weekly_and_5h(self):
+        summary = {
+            "groups": [
+                {
+                    "displayName": "Gemini Models",
+                    "buckets": [
+                        {"bucketId": "gemini-weekly", "window": "weekly",
+                         "remainingFraction": 0.9, "resetTime": "2027-01-06T12:00:00Z"},
+                        {"bucketId": "gemini-nano-banana-weekly", "window": "weekly",
+                         "remainingFraction": 0.05, "resetTime": "2027-01-06T12:00:00Z"},
+                        {"bucketId": "gemini-5h", "window": "5h",
+                         "resetTime": "2027-01-01T05:00:00Z"},  # proto3 0.0 省略(=枯渇)
+                    ],
+                },
+                {
+                    "displayName": "Nano Banana",
+                    "buckets": [
+                        {"bucketId": "nanobanana-5h", "window": "5h", "remainingFraction": 0.9},
+                    ],
+                },
+                {
+                    "displayName": "Claude and GPT models",
+                    "buckets": [
+                        {"bucketId": "3p-weekly", "window": "weekly",
+                         "remainingFraction": 1.0, "resetTime": "1970-01-01T00:00:00Z"},
+                        {"bucketId": "3p-5h", "window": "5h", "remainingFraction": 0.75},
+                    ],
+                },
+            ]
+        }
+        future_ms = (time.time() + 3600) * 1000
+        with patch.object(ag, "_read_antigravity_auth", return_value=("tok", future_ms, "proj-1")), \
+             patch.object(ag, "_request_quota_summary", return_value=(summary, 200, None)) as req, \
+             patch.object(ag, "run_cmd") as run:
+            result = ag.provider_antigravity({})
+            req.assert_called_once_with("tok", "proj-1")
+            run.assert_not_called()
+            self.assertTrue(result["ok"])
+            self.assertEqual(
+                [(w["label"], w["remaining_pct"]) for w in result["windows"]],
+                [
+                    ("Gemini (5時間)", 0.0),
+                    ("Gemini (週間)", 90.0),
+                    ("Claude / GPT-OSS (5時間)", 75.0),
+                    ("Claude / GPT-OSS (週間)", 100.0),
+                ],
+            )
+            # 1970-01-01(epoch 0) は未使用枠のため reset_at=None に正規化されること
+            self.assertIsNone(result["windows"][3]["reset_at"])
+            self.assertIsNotNone(result["windows"][0]["reset_at"])
+
+    def test_expired_token_triggers_cli_refresh_once_and_falls_back_on_summary_error(self):
+        expired_ms = (time.time() - 60) * 1000
+        fresh_ms = (time.time() + 3600) * 1000
+        cli_json = json.dumps([
+            {"label": "Gemini 3 Flash", "modelId": "gemini-3-flash", "remainingPercentage": 0.8},
+            {"label": "Nano Banana 3", "modelId": "gemini-nano-banana-3", "remainingPercentage": 0.8},
+        ])
+        with patch.object(ag, "_read_antigravity_auth",
+                          side_effect=[("old", expired_ms, "p1"), ("new", fresh_ms, "p1")]), \
+             patch.object(ag, "resolve_cmd", return_value="antigravity-usage.cmd"), \
+             patch.object(ag, "run_cmd", return_value=(0, cli_json, "")) as run, \
+             patch.object(ag, "_request_quota_summary", return_value=(None, 403, "HTTP 403")):
+            result = ag.provider_antigravity({})
+            run.assert_called_once_with(["antigravity-usage.cmd", "--json"], timeout=60)
+            self.assertTrue(result["ok"])
+            self.assertEqual([(w["label"], w["remaining_pct"]) for w in result["windows"]],
+                             [("Gemini (共通枠)", 80.0)])
+
+    def test_read_antigravity_auth_from_dir(self):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as d:
+            base = Path(d)
+            (base / "config.json").write_text(
+                json.dumps({"activeAccount": "user+1@example.com"}), encoding="utf-8"
+            )
+            acct = base / "accounts" / "user_1@example.com"
+            acct.mkdir(parents=True)
+            (acct / "tokens.json").write_text(
+                json.dumps({"accessToken": "abc", "expiresAt": 12345, "projectId": "pid"}),
+                encoding="utf-8",
+            )
+            self.assertEqual(ag._read_antigravity_auth_from_dir(str(base)), ("abc", 12345, "pid"))
+
+    def test_redact_project_and_csrf(self):
+        masked = redact.redact_secrets({"projectId": "secret-proj", "csrfToken": "tok", "ok": 1})
+        self.assertEqual(masked, {"projectId": "***", "csrfToken": "***", "ok": 1})
+        self.assertIn('"project_id": "***"', redact.redact_text('{"project_id": "secret-proj"}'))
 
     def test_missing(self):
         with patch.object(ag, "resolve_cmd", return_value=None) as resolve:

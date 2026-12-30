@@ -13,7 +13,7 @@ Issue 本文とコメントは日本語で書きます。
 ## 基本方針
 
 - 事実、推測、未確認事項を分けて書く。
-- `config.json` や診断出力など、ローカル状態や秘密情報を本文に含めない。
+- `config.json` や診断出力（`--probe` / `--probe-raw`）など、ローカル状態や秘密情報（OAuth トークン、メールアドレス、project ID、ローカルパス）を本文に含めない。
 - Windows / PowerShell 前提で再現手順を書く。
 - `ai_usage_tray/` パッケージの責務分割に沿って該当モジュールへ最小限に加え、必要以上に大きな設計変更へ広げない。
 - 変更は必ず Issue を先に立ててから PR を出す。PR を先に作らない。
@@ -39,7 +39,8 @@ Issue 本文とコメントは日本語で書きます。
 
 ## 対象ファイル候補
 
-- `ai_usage_tray.py`
+- `ai_usage_tray/providers/...`
+- `tests/test_app.py`
 - `README.md`
 - `config.example.json`
 
@@ -47,13 +48,14 @@ Issue 本文とコメントは日本語で書きます。
 
 - [ ] 期待する挙動を満たす
 - [ ] `config.json` や秘密情報をコミットしない
-- [ ] 必要な README / 設定サンプルを更新する
+- [ ] 必要な単体テスト / README / 設定サンプルを更新する
 
 ## 検証
 
-- [ ] `python -m py_compile ai_usage_tray.py`
-- [ ] `python ai_usage_tray.py --once`
-- [ ] `python ai_usage_tray.py --probe`
+- [ ] `python -m compileall -q ai_usage_tray.py ai_usage_tray scripts tests`
+- [ ] `python -m unittest discover -s tests -v`
+- [ ] `python -X utf8 ai_usage_tray.py --once`
+- [ ] `python -X utf8 ai_usage_tray.py --probe`
 - [ ] `git diff --check`
 ```
 
@@ -74,7 +76,7 @@ gh issue view <番号> --json number,title,labels,url
 ## ラベルの目安
 
 - `bug`: 起動失敗、取得失敗、表示崩れ、ビルド不備、回帰。
-- `documentation`: README、開発者向け説明、セットアップ手順。
+- `documentation`: README、開発者・エージェント向け説明、セットアップ手順。
 - `enhancement`: 新機能、改善、整理、リファクタリング。
 
 ラベルが存在しない場合は、無理に作らず、ユーザーに確認します。
