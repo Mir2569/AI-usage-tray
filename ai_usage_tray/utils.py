@@ -56,7 +56,8 @@ def parse_dt(value):
 
 
 def fmt_reset(reset_at):
-    """リセットまでの残り時間を 'あとX時間Y分 (HH:MM)' で。"""
+    """リセットまでの残り時間を整形する。
+    24時間以上は 'あとD日とH時間 (HH:MM)'、24時間未満は 'あとH時間M分 (HH:MM)' / 'あとM分 (HH:MM)'。"""
     if not reset_at:
         return "リセット時刻 不明"
     if reset_at.tzinfo is None:
@@ -67,8 +68,11 @@ def fmt_reset(reset_at):
     clock = local.strftime("%H:%M")
     if secs <= 0:
         return f"まもなくリセット ({clock})"
-    h, rem = divmod(secs, 3600)
+    total_hours, rem = divmod(secs, 3600)
+    days, h = divmod(total_hours, 24)
     m = rem // 60
+    if days > 0:
+        return f"あと{days}日と{h}時間 ({clock})"
     if h > 0:
         return f"あと{h}時間{m}分 ({clock})"
     return f"あと{m}分 ({clock})"

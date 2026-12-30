@@ -2,11 +2,12 @@ import json
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from ai_usage_tray import __main__ as entry, config, redact, state, windows, wsl
+from ai_usage_tray import __main__ as entry, config, redact, state, utils, windows, wsl
 from ai_usage_tray.providers import antigravity as ag
 
 
@@ -235,3 +236,33 @@ class AppTests(unittest.TestCase):
             self.assertNotIn("SHA256SUMS.txt", produced)
             self.assertIn("AIUsageTray-Setup.exe", produced)
             self.assertTrue(any(name.endswith("-windows-x64.zip") for name in produced))
+
+    def test_fmt_reset_days_and_hours(self):
+        base = datetime(2026, 12, 30, 15, 0, 0, tzinfo=timezone.utc)
+        with patch.object(utils, "now_utc", return_value=base):
+            self.assertEqual(utils.fmt_reset(None), "リセット時刻 不明")
+            past = base - timedelta(minutes=1)
+            self.assertEqual(
+                utils.fmt_reset(past),
+                f"まもなくリセット ({past.astimezone().strftime('%H:%M')})",
+            )
+            under_hour = base + timedelta(minutes=48)
+            self.assertEqual(
+                utils.fmt_reset(under_hour),
+                f"あと48分 ({under_hour.astimezone().strftime('%H:%M')})",
+            )
+            under_day = base + timedelta(hours=23, minutes=59)
+            self.assertEqual(
+                utils.fmt_reset(under_day),
+                f"あと23時間59分 ({under_day.astimezone().strftime('%H:%M')})",
+            )
+            exact_day = base + timedelta(hours=24, minutes=30)
+            self.assertEqual(
+                utils.fmt_reset(exact_day),
+                f"あと1日と0時間 ({exact_day.astimezone().strftime('%H:%M')})",
+            )
+            multi_days = base + timedelta(hours=160, minutes=45)
+            self.assertEqual(
+                utils.fmt_reset(multi_days),
+                f"あと6日と16時間 ({multi_days.astimezone().strftime('%H:%M')})",
+            )
