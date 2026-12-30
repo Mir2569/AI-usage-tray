@@ -13,7 +13,7 @@ Pull Request、コミット差分、または作業中のローカル差分を�
 ## レビュー方針
 
 - 指摘は重要度順に並べる。
-- バグ、回帰、起動失敗、秘密情報混入、ユーザー操作不能を優先する。
+- バグ、回帰、起動失敗、秘密情報混入、ユーザー操作不能、常駐時のコンソール一瞬表示を優先する。
 - ファイル名と行番号をできるだけ明示する。
 - 推測で断定しない。確認できないものは「未確認」と書く。
 - 良い点の列挙より、修正すべき具体的なリスクを優先する。
@@ -21,23 +21,24 @@ Pull Request、コミット差分、または作業中のローカル差分を�
 ## 重点的に見ること
 
 - `config.json` などのローカル状態がコミット対象に入っていないか。
-- Claude OAuth トークンや API レスポンス、ローカルパスを不用意に表示・保存していないか。
+- Claude / Antigravity の OAuth トークン、`projectId`、メールアドレス、API レスポンス、ローカルパスを不用意に表示・保存していないか。
 - `config.example.json` と `DEFAULT_CONFIG` の設定キーが一致しているか。
-- `subprocess.run(..., shell=False)`、UTF-8 デコード、Windows の `CREATE_NO_WINDOW` が維持されているか。
-- `npx -y antigravity-usage --json` のフォールバックが Windows で壊れていないか。
+- `run_cmd` の `CREATE_NO_WINDOW`、`.cmd`/`.bat` 以外の `shell=False`、UTF-8 優先＋CP932 フォールバックデコード（`_decode_best`）が維持されているか。
+- Antigravity で端末が一瞬開く `agy` CLI の自動呼び出しを行っていないか。`antigravity_npx_fallback`（既定 `false`・バージョン固定）と `antigravity-usage --json` フォールバック、NanoBanana 除外が壊れていないか。
 - WSL 切替（`wsl.enabled.*`）が既定 false で従来動作を維持し、`wsl.exe` 実行も `shell=False`・interop（`/mnt/`）誤実行回避が保たれているか。
-- PyInstaller onedir ビルドで必要なファイル、アイコン、個人設定の除外、共有設定の移行が壊れていないか。
-- README の使い方、診断手順、ビルド手順が実装と一致しているか。
-- `.bat` に日本語を入れて cp932 文字化けやコマンド誤実行を誘発していないか。
+- PyInstaller onedir ビルドと Inno Setup（`scripts/build.py`, `scripts/setup.iss`）で必要なファイル、アイコン、個人設定の除外、共有設定（`%APPDATA%\AIUsageTray\config.json`）の移行、単一常駐排他が壊れていないか。
+- README・`AGENTS.md`・`CLAUDE.md` の使い方、診断手順、ビルド手順が実装と一致しているか。`.agents/skills/` と `.claude/skills/` が同期されているか。
+- `.bat` に日本語や未エスケープの `>` を入れて cp932 文字化けやリダイレクト事故を誘発していないか。
 
 ## レビュー手順
 
 1. 差分の目的を確認する。
 2. 変更ファイルを分類する。
-   - ランチャ: `ai_usage_tray.py` / 本体パッケージ: `ai_usage_tray/`（`providers/`, `tray.py`, `wsl.py`, `config.py` など）
+   - ランチャ: `ai_usage_tray.py` / 本体パッケージ: `ai_usage_tray/`（`providers/`, `tray.py`, `gui.py`, `windows.py`, `wsl.py`, `config.py`, `probe.py`, `redact.py` など）
+   - ビルド・インストーラー・テスト: `build_exe.bat`, `scripts/build.py`, `scripts/setup.iss`, `tests/test_app.py`
    - 設定: `config.example.json`, `.gitignore`
    - 実行補助: `*.bat`, `*.vbs`
-   - ドキュメント: `README.md`, `CLAUDE.md`, `AGENTS.md`, `.agents/**`
+   - ドキュメント・スキル: `README.md`, `CLAUDE.md`, `AGENTS.md`, `.agents/**`, `.claude/skills/**`
 3. 影響範囲に応じて重点項目を確認する。
 4. 可能なら関連チェックを実行する。
 5. 指摘は「何が起きるか」「なぜ問題か」「どう直すか」を簡潔に書く。
@@ -83,7 +84,7 @@ Pull Request、コミット差分、または作業中のローカル差分を�
 GitHub PR をレビューするときは、**指摘を該当行へインラインコメントで付け、サマリーと併せて 1 レビューとして提出する**のを既定にします。
 
 - **レビュー種別**: `event: "COMMENT"` を使う。`APPROVE` / `REQUEST_CHANGES` は使わない（マージは基本的にユーザーが行うため）。
-- **レビュア明示（必須）**: review 本文と各インラインコメントの末尾に `🤖 Claude Code（Opus 4.8）` を入れ、Claude Code のレビューと分かるようにする。
+- **レビュア明示（必須）**: review 本文と各インラインコメントの末尾に担当エージェント名（例: `🤖 Claude Code` など実行したエージェント・モデル名）を入れ、誰のレビューか分かるようにする。
 - **インライン 1 件ごとに重大度**: `[重大度: high/medium/low]` を付け、「問題 / 影響 / 修正案」を簡潔に書く。
 - **良い点も任意でインライン可**: 設計上効いている箇所は 👍 とともに該当行へ。
 
@@ -109,13 +110,13 @@ PowerShell のクォート/マルチバイト事故を避けるため、ペイ�
 ```json
 {
   "event": "COMMENT",
-  "body": "## サマリー\n（全体の所見・ブロッカー有無）\n\n🤖 Claude Code（Opus 4.8）",
+  "body": "## サマリー\n（全体の所見・ブロッカー有無）\n\n🤖 <Agent Name>",
   "comments": [
     {
-      "path": "ai_usage_tray.py",
-      "line": 438,
+      "path": "ai_usage_tray/providers/antigravity.py",
+      "line": 120,
       "side": "RIGHT",
-      "body": "[重大度: low] 問題 / 影響 / 修正案。\n\n🤖 Claude Code（Opus 4.8）"
+      "body": "[重大度: low] 問題 / 影響 / 修正案。\n\n🤖 <Agent Name>"
     }
   ]
 }
@@ -144,9 +145,10 @@ gh api "repos/<owner>/<repo>/pulls/<PR>/reviews" --jq ".[-1] | {state, html_url}
 変更内容に応じて必要なものを選びます。
 
 ```powershell
-python -m py_compile ai_usage_tray.py
-python ai_usage_tray.py --once
-python ai_usage_tray.py --probe
+python -m compileall -q ai_usage_tray.py ai_usage_tray scripts tests
+python -m unittest discover -s tests -v
+python -X utf8 ai_usage_tray.py --once
+python -X utf8 ai_usage_tray.py --probe
 git diff --check
 ```
 

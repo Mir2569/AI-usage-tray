@@ -7,14 +7,14 @@ description: AI Usage Tray で GitHub Releases にバイナリ配布を追加す
 
 ## 使う場面
 
-GitHub Releases へバイナリ配布（セットアップと ZIP）を追加するときに使います。
-リリースノートは日本語で、既存リリース（v1.0.0 / v1.1.0 / v1.2.0）の形式に合わせます。
+GitHub Releases へバイナリ配布（日本語セットアップとポータブル ZIP、`SHA256SUMS.txt`）を追加するときに使います。
+リリースノートは日本語で、既存リリース（v1.0.0〜v1.3.0）の形式に合わせます。
 
 ## 基本方針
 
 - タグは `vX.Y.Z`（SemVer）。`main` の最新コミットを対象にする。
 - **個人の `config.json` をリリースに同梱しない**（WSL distro 名などローカル設定が漏れる）。
-- exe は **Python 3.12 専用 venv** でビルドする（**3.14 は不可**。起動しない exe ができる）。
+- exe は **Python 3.12 x64 専用 venv**（`.venv312`）でビルドする（**3.14 は不可**。起動しない exe ができる）。
 - リリースノートに絵文字は使わず、既存リリースと同じ構成にする。
 - 公開はユーザーの確認・依頼に基づいて行う。
 
@@ -30,9 +30,9 @@ git log v<直前>..main --oneline --merges
 
 ## ビルドと配布確認
 
-1. `ai_usage_tray/__init__.py` の版とタグの一致を確認します。Python 3.12 x64 と Inno Setup 6 の日本語ファイルを用意し、`ISCC.exe` を PATH に追加します。
+1. `ai_usage_tray/__init__.py` の `__version__` とタグの一致を確認します。Python 3.12 x64 と Inno Setup 6（日本語言語ファイル `Languages\Japanese.isl` を含む）を用意し、`ISCC.exe` を PATH に追加します。
 2. `.\build_exe.bat` を実行し、`dist` の `AIUsageTray-Setup.exe`、`AIUsageTray-vX.Y.Z-windows-x64.zip`、`SHA256SUMS.txt` を照合します。`--portable-only` で作成した場合は ZIP とそのチェックサムだけを扱います。
-3. ZIP 内の EXE、`_internal`、`app.ico`、LICENSE を確認し、個人用 `config.json` がないことを検査します。起動、設定引き継ぎ、上書き、アンインストール、常駐の重複防止を検証します。
+3. ZIP 内の `AIUsageTray.exe`、`_internal`、`app.ico`、`LICENSE` を確認し、個人用 `config.json` がないことを検査します。起動、設定引き継ぎ（`%APPDATA%\AIUsageTray\config.json`）、上書き、アンインストール、常駐の重複防止、定期取得中に黒い端末が表示されないことを検証します。
 4. 公開が依頼された場合に限り、確認した版の成果物を指定して `gh release create` を実行します。
 
 ## リリースノートの書式
@@ -50,15 +50,20 @@ git log v<直前>..main --oneline --merges
 
 ### インストール方法
 
-`AIUsageTray-Setup.exe` でインストールしてください。ポータブル版は ZIP をすべて展開し、`AIUsageTray.exe` を実行します。
+起動中の旧版はトレイの「終了」で閉じてください。
+
+- **インストーラー版（推奨）**　`AIUsageTray-Setup.exe` を実行します。更新時は前回と同じ場所を選んでください。
+- **ポータブル版**　`AIUsageTray-vX.Y.Z-windows-x64.zip` をすべて展開し、フォルダー内の `AIUsageTray.exe` を開きます。
+
+両ファイルの SHA-256 は `SHA256SUMS.txt` で確認できます。
 
 ### 動作要件
 
-<!-- v1.1.0 / v1.2.0 と同じ Windows 10/11・各サービスの認証情報の節 -->
+<!-- v1.3.0 と同じ Windows 10/11 x64・各サービスの認証情報の節 -->
 
 ### 設定
 
-<!-- 初回起動ダイアログ・トレイの「設定...」・config.json の案内 -->
+<!-- 初回起動ダイアログ・トレイの「設定...」・%APPDATA%\AIUsageTray\config.json 共有の案内 -->
 ```
 
 末尾に `**Full Changelog**: https://github.com/Mir2569/ai-usage-tray/compare/v<直前>...vX.Y.Z` を付けます。

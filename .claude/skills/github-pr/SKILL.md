@@ -15,8 +15,8 @@ PR タイトル、本文、コメントは日本語で書きます。
 - 直接 `main` にコミットしない。専用ブランチで作業する。
 - 対応する Issue を先に立て、PR 本文から `Closes #<番号>` で紐付ける。
 - マージは基本的にユーザーが行う。こちらからはマージしない（明示依頼があるときだけ）。
-- ローカル状態や秘密情報をコミットや本文に含めない。
-- 変更は要求された範囲に絞る。
+- ローカル状態や秘密情報（`config.json`、OAuth トークン、メールアドレス、project ID、生診断ログ）をコミットや本文に含めない。
+- 変更は要求された範囲に絞る。`.agents/skills/` を変更した場合は `.claude/skills/` の同期コピーも更新する。
 - 長い本文は `scratch/` に置き、`gh pr create --body-file` で投稿する。
 
 ## PR 作成手順
@@ -27,6 +27,11 @@ PR タイトル、本文、コメントは日本語で書きます。
    git branch --show-current
    ```
 2. 専用ブランチで変更し、検証する。
+   ```powershell
+   python -m compileall -q ai_usage_tray.py ai_usage_tray scripts tests
+   python -m unittest discover -s tests -v
+   git diff --check
+   ```
 3. コミットしてリモートへ push する。
    ```powershell
    git push -u origin <ブランチ名>

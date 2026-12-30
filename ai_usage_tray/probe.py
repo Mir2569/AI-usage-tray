@@ -7,7 +7,7 @@ import json
 from .constants import HOME
 from .redact import mask_path, redact_secrets, redact_text
 from .utils import resolve_cmd, parse_dt, fmt_age, run_cmd
-from .state import claude_lock, _claude_cache
+from .state import claude_lock, _claude_cache, antigravity_lock, _antigravity_cache
 from .wsl import (
     _wsl_running_status,
     _resolve_wsl_exe,
@@ -20,7 +20,15 @@ from .wsl import (
 from .providers import PROVIDERS, PROVIDER_NAMES
 from .providers.codex import find_latest_codex_event, find_latest_codex_event_wsl
 from .providers.claude import _read_claude_token, _claude_code_version, CLAUDE_USAGE_URL, provider_claude
-from .providers.antigravity import build_antigravity_cmd
+from .providers.antigravity import (
+    ANTIGRAVITY_SUMMARY_UA,
+    ANTIGRAVITY_SUMMARY_URLS,
+    _auth_token_is_fresh,
+    _parse_quota_summary,
+    _read_antigravity_auth,
+    _request_quota_summary,
+    build_antigravity_cmd,
+)
 from .collect import collect, summarize_text
 
 
@@ -129,7 +137,7 @@ def run_probe(cfg, show_raw=False):
         print(f"[Claude] raw (safe-subset): {json.dumps(redact_secrets(safe_raw), ensure_ascii=False)}")
     print()
 
-    # antigravity-usage 生出力
+    # Antigravity (Cloud Code retrieveUserQuotaSummary + antigravity-usage フォールバック)
     antigravity_uses_wsl = _provider_uses_wsl(cfg, "antigravity")
     print(f"[Antigravity] source: {_wsl_label(cfg) if antigravity_uses_wsl else 'Windows'}")
     if antigravity_uses_wsl and not wsl_ready:
@@ -161,6 +169,24 @@ def run_probe(cfg, show_raw=False):
             print(f"[Antigravity] stdout(redacted, 先頭1500): {shown[:1500]}")
         else:
             print("[Antigravity] raw 出力は非表示(--probe-raw で表示)。値は下の正規化結果を参照。")
+    # CLI 実行後に保存済みトークンを読むことで、期限切れ直後でも更新後の状態で集計 API を診断できる。
+    ag_tok, ag_exp, ag_proj = (None, None, None) if (antigravity_uses_wsl and not wsl_ready) else _read_antigravity_auth(cfg)
+    print(f"[Antigravity] saved oauth token: {'取得OK' if ag_tok else '見つかりません'}", end="")
+    if ag_exp is not None:
+        print(f"  (expiresAt={parse_dt(ag_exp)})", end="")
+    if ag_tok:
+        print(f"  (projectId={'あり' if ag_proj else 'なし'})", end="")
+    print()
+    print(f"[Antigravity] summary endpoint: {ANTIGRAVITY_SUMMARY_URLS[0]}  (UA={ANTIGRAVITY_SUMMARY_UA})")
+    with antigravity_lock:
+        _antigravity_cache["data"] = None
+    if ag_tok and _auth_token_is_fresh(ag_tok, ag_exp):
+        ag_summary, ag_http, ag_err = _request_quota_summary(ag_tok, ag_proj)
+        ag_pools = _parse_quota_summary(ag_summary) if ag_summary else {}
+        print(f"[Antigravity] summary ok={bool(ag_pools)}  http={ag_http}  error={ag_err}")
+        if show_raw and isinstance(ag_summary, dict):
+            safe_summary = mask_path(redact_text(json.dumps(redact_secrets(ag_summary), ensure_ascii=False)))
+            print(f"[Antigravity] summary raw(redacted, 先頭1500): {safe_summary[:1500]}")
     print()
 
     print("=" * 60)

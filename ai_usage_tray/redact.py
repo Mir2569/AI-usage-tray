@@ -28,8 +28,8 @@ def mask_path(path):
 
 # 機密と思しきキー名(値を伏せる対象)。dict / 文字列の両方の秘匿で共用する。
 _SECRET_KEYS = (
-    r"access_?token|refresh_?token|id_?token|api[_-]?key|secret|password|passwd|"
-    r"authorization|bearer|cookie|credential|token|email"
+    r"access_?token|refresh_?token|id_?token|csrf_?token|api[_-]?key|secret|password|passwd|"
+    r"authorization|bearer|cookie|credential|token|email|cloudaicompanionproject|project_?id"
 )
 _SECRET_KEY_RE = re.compile(r"(" + _SECRET_KEYS + r")", re.IGNORECASE)
 
